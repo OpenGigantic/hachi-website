@@ -6,6 +6,7 @@ export const MASCOT_FRAGMENT_SHADER = `
   uniform vec2 uLook;
   uniform float uPose;
   uniform float uMode;
+  uniform float uMaxSteps;
 
   mat2 rot(float a) {
     float s = sin(a), c = cos(a);
@@ -115,6 +116,7 @@ export const MASCOT_FRAGMENT_SHADER = `
     outHit = 0.0;
     outN = vec3(0.0, 0.0, 1.0);
     for (int i = 0; i < 60; i++) {
+      if (float(i) >= uMaxSteps) break;
       vec2 h = mapMascot(ro + rd * t);
       if (h.x < 0.002) { outHit = 1.0; matId = h.y; break; }
       if (t > 6.0) break;

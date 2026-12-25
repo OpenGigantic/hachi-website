@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { useInViewport } from '../../../lib/hooks/useInViewport';
 import { useReducedMotion } from '../../../lib/hooks/useReducedMotion';
+import { usePerformanceBudget } from '../../../lib/perf/usePerformanceBudget';
 import { CAUSTIC_FRAGMENT_SHADER } from '../../../lib/webgl/causticShader';
 import { type QuadProgram, createQuadProgram } from '../../../lib/webgl/createQuadProgram';
 import styles from './CausticBackdrop.module.css';
 
 export type CausticPreset = 'flow' | 'alert' | 'sandbox';
 
+export interface PointerCoords {
+  x: number;
+  y: number;
+}
+
 export interface CausticBackdropProps {
-  pointerX: number;
-  pointerY: number;
+  pointerRef: RefObject<PointerCoords>;
   preset?: CausticPreset;
   warp?: number;
 }
@@ -32,8 +37,7 @@ const PRESET_INDEX: Record<CausticPreset, number> = {
 };
 
 export function CausticBackdrop({
-  pointerX,
-  pointerY,
+  pointerRef,
   preset = 'flow',
   warp = 1.75,
 }: CausticBackdropProps) {
@@ -43,30 +47,37 @@ export function CausticBackdrop({
   const [hasWebGL, setHasWebGL] = useState<boolean>(true);
   const isInView = useInViewport(wrapRef);
   const isReduced = useReducedMotion();
+  const { budget, reportFrameMs } = usePerformanceBudget();
 
   const uniformsRef = useRef({
-    x: pointerX,
-    y: pointerY,
     preset: PRESET_INDEX[preset],
     warp,
+    scale: budget.causticScale,
+    targetFps: budget.targetFps,
   });
-  uniformsRef.current.x = pointerX;
-  uniformsRef.current.y = pointerY;
   uniformsRef.current.preset = PRESET_INDEX[preset];
   uniformsRef.current.warp = warp;
+  uniformsRef.current.scale = budget.causticScale;
+  uniformsRef.current.targetFps = budget.targetFps;
 
-  const renderFrame = useCallback((sec: number): void => {
-    const gpu = gpuRef.current;
-    if (!gpu) return;
-    const u = uniformsRef.current;
-    gpu.quad.gl.useProgram(gpu.quad.program);
-    gpu.quad.gl.uniform2f(gpu.uRes, gpu.width, gpu.height);
-    gpu.quad.gl.uniform1f(gpu.uTime, sec);
-    gpu.quad.gl.uniform2f(gpu.uMouse, u.x, u.y);
-    gpu.quad.gl.uniform1f(gpu.uPreset, u.preset);
-    gpu.quad.gl.uniform1f(gpu.uWarp, u.warp);
-    gpu.quad.draw();
-  }, []);
+  const renderFrame = useCallback(
+    (sec: number): void => {
+      const gpu = gpuRef.current;
+      if (!gpu) return;
+      const start = performance.now();
+      const u = uniformsRef.current;
+      const pt = pointerRef.current;
+      gpu.quad.gl.useProgram(gpu.quad.program);
+      gpu.quad.gl.uniform2f(gpu.uRes, gpu.width, gpu.height);
+      gpu.quad.gl.uniform1f(gpu.uTime, sec);
+      gpu.quad.gl.uniform2f(gpu.uMouse, pt.x, pt.y);
+      gpu.quad.gl.uniform1f(gpu.uPreset, u.preset);
+      gpu.quad.gl.uniform1f(gpu.uWarp, u.warp);
+      gpu.quad.draw();
+      reportFrameMs(performance.now() - start);
+    },
+    [pointerRef, reportFrameMs],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -82,7 +93,7 @@ export function CausticBackdrop({
     }
     setHasWebGL(true);
 
-    const dims = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
+    const dims = quad.resize(wrap.clientWidth, wrap.clientHeight, uniformsRef.current.scale);
     const gpu: CausticGpu = {
       quad,
       uRes: quad.gl.getUniformLocation(quad.program, 'uRes'),
@@ -96,7 +107,7 @@ export function CausticBackdrop({
     gpuRef.current = gpu;
 
     const resizeObserver = new ResizeObserver(() => {
-      const next = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
+      const next = quad.resize(wrap.clientWidth, wrap.clientHeight, uniformsRef.current.scale);
       gpu.width = next.width;
       gpu.height = next.height;
       renderFrame(performance.now() * 0.001);
@@ -112,12 +123,26 @@ export function CausticBackdrop({
   }, [isReduced, renderFrame]);
 
   useEffect(() => {
+    const wrap = wrapRef.current;
+    const gpu = gpuRef.current;
+    if (!wrap || !gpu) return;
+    const next = gpu.quad.resize(wrap.clientWidth, wrap.clientHeight, budget.causticScale);
+    gpu.width = next.width;
+    gpu.height = next.height;
+  }, [budget.causticScale]);
+
+  useEffect(() => {
     if (!isInView || isReduced) {
       return;
     }
     let rafId = 0;
+    let lastDraw = 0;
     const tick = (now: number): void => {
-      renderFrame(now * 0.001);
+      const minInterval = 1000 / uniformsRef.current.targetFps;
+      if (now - lastDraw >= minInterval) {
+        lastDraw = now;
+        renderFrame(now * 0.001);
+      }
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);

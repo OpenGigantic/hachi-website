@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInViewport } from '../../lib/hooks/useInViewport';
 import { useReducedMotion } from '../../lib/hooks/useReducedMotion';
+import { usePerformanceBudget } from '../../lib/perf/usePerformanceBudget';
 import { type QuadProgram, createQuadProgram } from '../../lib/webgl/createQuadProgram';
 import { MASCOT_FRAGMENT_SHADER } from '../../lib/webgl/mascotShader';
 import { HachiMark } from '../brand/HachiMark';
@@ -23,6 +24,7 @@ interface MascotGpu {
   readonly uLook: WebGLUniformLocation | null;
   readonly uPose: WebGLUniformLocation | null;
   readonly uMode: WebGLUniformLocation | null;
+  readonly uMaxSteps: WebGLUniformLocation | null;
   width: number;
   height: number;
 }
@@ -46,6 +48,9 @@ export function AsciiMascotCanvas({
   const [hasWebGL, setHasWebGL] = useState<boolean>(true);
   const isInView = useInViewport(wrapRef);
   const isReduced = useReducedMotion();
+  const { budget, reportFrameMs } = usePerformanceBudget();
+  const budgetRef = useRef(budget);
+  budgetRef.current = budget;
 
   const stateRef = useRef({
     rotX: 0,
@@ -62,19 +67,25 @@ export function AsciiMascotCanvas({
   stateRef.current.pose = POSE_INDEX[pose];
   stateRef.current.mode = mode === 'ascii' ? 0 : 1;
 
-  const renderFrame = useCallback((sec: number): void => {
-    const gpu = gpuRef.current;
-    if (!gpu) return;
-    const s = stateRef.current;
-    gpu.quad.gl.useProgram(gpu.quad.program);
-    gpu.quad.gl.uniform2f(gpu.uRes, gpu.width, gpu.height);
-    gpu.quad.gl.uniform1f(gpu.uTime, sec);
-    gpu.quad.gl.uniform2f(gpu.uRot, s.rotX, s.rotY);
-    gpu.quad.gl.uniform2f(gpu.uLook, s.lookX, s.lookY);
-    gpu.quad.gl.uniform1f(gpu.uPose, s.pose);
-    gpu.quad.gl.uniform1f(gpu.uMode, s.mode);
-    gpu.quad.draw();
-  }, []);
+  const renderFrame = useCallback(
+    (sec: number): void => {
+      const gpu = gpuRef.current;
+      if (!gpu) return;
+      const start = performance.now();
+      const s = stateRef.current;
+      gpu.quad.gl.useProgram(gpu.quad.program);
+      gpu.quad.gl.uniform2f(gpu.uRes, gpu.width, gpu.height);
+      gpu.quad.gl.uniform1f(gpu.uTime, sec);
+      gpu.quad.gl.uniform2f(gpu.uRot, s.rotX, s.rotY);
+      gpu.quad.gl.uniform2f(gpu.uLook, s.lookX, s.lookY);
+      gpu.quad.gl.uniform1f(gpu.uPose, s.pose);
+      gpu.quad.gl.uniform1f(gpu.uMode, s.mode);
+      gpu.quad.gl.uniform1f(gpu.uMaxSteps, budgetRef.current.sdfSteps);
+      gpu.quad.draw();
+      reportFrameMs(performance.now() - start);
+    },
+    [reportFrameMs],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -90,7 +101,7 @@ export function AsciiMascotCanvas({
     }
     setHasWebGL(true);
 
-    const dims = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.75);
+    const dims = quad.resize(wrap.clientWidth, wrap.clientHeight, budgetRef.current.shaderScale);
     const gpu: MascotGpu = {
       quad,
       uRes: quad.gl.getUniformLocation(quad.program, 'uRes'),
@@ -99,13 +110,14 @@ export function AsciiMascotCanvas({
       uLook: quad.gl.getUniformLocation(quad.program, 'uLook'),
       uPose: quad.gl.getUniformLocation(quad.program, 'uPose'),
       uMode: quad.gl.getUniformLocation(quad.program, 'uMode'),
+      uMaxSteps: quad.gl.getUniformLocation(quad.program, 'uMaxSteps'),
       width: dims.width,
       height: dims.height,
     };
     gpuRef.current = gpu;
 
     const resizeObserver = new ResizeObserver(() => {
-      const next = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.75);
+      const next = quad.resize(wrap.clientWidth, wrap.clientHeight, budgetRef.current.shaderScale);
       gpu.width = next.width;
       gpu.height = next.height;
       renderFrame(isReduced ? 1.2 : performance.now() * 0.001);
@@ -128,16 +140,29 @@ export function AsciiMascotCanvas({
       renderFrame(1.2);
       return;
     }
+    const wrap = wrapRef.current;
+    const gpu = gpuRef.current;
+    if (wrap && gpu) {
+      const next = gpu.quad.resize(wrap.clientWidth, wrap.clientHeight, budget.shaderScale);
+      gpu.width = next.width;
+      gpu.height = next.height;
+    }
+
     let rafId = 0;
+    let lastDraw = 0;
     const tick = (now: number): void => {
-      renderFrame(now * 0.001);
+      const minInterval = 1000 / budgetRef.current.targetFps;
+      if (now - lastDraw >= minInterval) {
+        lastDraw = now;
+        renderFrame(now * 0.001);
+      }
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [isInView, isReduced, renderFrame]);
+  }, [isInView, isReduced, budget.shaderScale, renderFrame]);
 
   return (
     <div ref={wrapRef} className={styles.wrap} style={{ height: `${height}px` }}>

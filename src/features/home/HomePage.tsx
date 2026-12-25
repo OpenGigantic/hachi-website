@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SdfCoreCanvas } from '../../components/motion/SdfCoreCanvas';
 import { InstallCommandBox } from '../../components/ui/InstallCommandBox';
 import { AudienceLensSection } from './components/AudienceLensSection';
-import { CausticBackdrop, type CausticPreset } from './components/CausticBackdrop';
+import {
+  CausticBackdrop,
+  type CausticPreset,
+  type PointerCoords,
+} from './components/CausticBackdrop';
 import { type DecisionState, HeroTerminal } from './components/HeroTerminal';
 import { ScrollRevealStage } from './components/ScrollRevealStage';
 import styles from './HomePage.module.css';
@@ -54,7 +58,7 @@ const PROOF_METRICS: readonly ProofMetric[] = [
 ];
 
 export function HomePage() {
-  const [pointer, setPointer] = useState({ x: 0.65, y: 0.45 });
+  const pointerRef = useRef<PointerCoords>({ x: 0.65, y: 0.45 });
   const [causticPreset, setCausticPreset] = useState<CausticPreset>('flow');
 
   const handleTerminalDecision = (decision: DecisionState): void => {
@@ -73,13 +77,11 @@ export function HomePage() {
         className={styles.hero}
         onPointerMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
-          setPointer({
-            x: (e.clientX - rect.left) / Math.max(1, rect.width),
-            y: 1 - (e.clientY - rect.top) / Math.max(1, rect.height),
-          });
+          pointerRef.current.x = (e.clientX - rect.left) / Math.max(1, rect.width);
+          pointerRef.current.y = 1 - (e.clientY - rect.top) / Math.max(1, rect.height);
         }}
       >
-        <CausticBackdrop pointerX={pointer.x} pointerY={pointer.y} preset={causticPreset} />
+        <CausticBackdrop pointerRef={pointerRef} preset={causticPreset} />
 
         <div className={`container ${styles.heroGrid}`}>
           <div>

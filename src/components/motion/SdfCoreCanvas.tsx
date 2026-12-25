@@ -1,6 +1,7 @@
 import { type PointerEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useInViewport } from '../../lib/hooks/useInViewport';
 import { useReducedMotion } from '../../lib/hooks/useReducedMotion';
+import { usePerformanceBudget } from '../../lib/perf/usePerformanceBudget';
 import { type QuadProgram, createQuadProgram } from '../../lib/webgl/createQuadProgram';
 import { SDF_CORE_FRAGMENT_SHADER } from '../../lib/webgl/sdfCoreShader';
 import { Button } from '../ui/Button';
@@ -24,6 +25,7 @@ interface UniformHandles {
   readonly mode: WebGLUniformLocation | null;
   readonly twist: WebGLUniformLocation | null;
   readonly cell: WebGLUniformLocation | null;
+  readonly maxSteps: WebGLUniformLocation | null;
 }
 
 interface GpuHandle {
@@ -53,6 +55,7 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
 
   const isInView = useInViewport(wrapRef);
   const isReduced = useReducedMotion();
+  const { budget, reportFrameMs } = usePerformanceBudget();
 
   const rotRef = useRef({ x: 0.45, y: 0.25 });
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 });
@@ -60,16 +63,19 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
   const modeRef = useRef<SdfPassMode>(passMode);
   const twistRef = useRef<number>(twist);
   const cellRef = useRef<number>(cellSize);
+  const budgetRef = useRef(budget);
 
   modeRef.current = passMode;
   twistRef.current = twist;
   cellRef.current = cellSize;
+  budgetRef.current = budget;
 
   const drawFrame = useCallback((): void => {
     const handle = gpuRef.current;
     if (!handle) {
       return;
     }
+    const start = performance.now();
     const { quad, uniforms, width, height } = handle;
     quad.gl.useProgram(quad.program);
     quad.gl.uniform2f(uniforms.res, width, height);
@@ -78,8 +84,10 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
     quad.gl.uniform1f(uniforms.mode, modeRef.current);
     quad.gl.uniform1f(uniforms.twist, twistRef.current);
     quad.gl.uniform1f(uniforms.cell, cellRef.current);
+    quad.gl.uniform1f(uniforms.maxSteps, budgetRef.current.sdfSteps);
     quad.draw();
-  }, []);
+    reportFrameMs(performance.now() - start);
+  }, [reportFrameMs]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -95,7 +103,7 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
     }
     setHasWebGL(true);
 
-    const dims = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
+    const dims = quad.resize(wrap.clientWidth, wrap.clientHeight, budgetRef.current.shaderScale);
     const handle: GpuHandle = {
       quad,
       uniforms: {
@@ -105,6 +113,7 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
         mode: quad.gl.getUniformLocation(quad.program, 'uMode'),
         twist: quad.gl.getUniformLocation(quad.program, 'uTwist'),
         cell: quad.gl.getUniformLocation(quad.program, 'uCell'),
+        maxSteps: quad.gl.getUniformLocation(quad.program, 'uMaxSteps'),
       },
       width: dims.width,
       height: dims.height,
@@ -112,7 +121,7 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
     gpuRef.current = handle;
 
     const resizeObserver = new ResizeObserver(() => {
-      const next = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
+      const next = quad.resize(wrap.clientWidth, wrap.clientHeight, budgetRef.current.shaderScale);
       handle.width = next.width;
       handle.height = next.height;
       drawFrame();
@@ -137,13 +146,26 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
       return;
     }
 
+    const wrap = wrapRef.current;
+    const handle = gpuRef.current;
+    if (wrap && handle) {
+      const next = handle.quad.resize(wrap.clientWidth, wrap.clientHeight, budget.shaderScale);
+      handle.width = next.width;
+      handle.height = next.height;
+    }
+
     let rafId = 0;
     let lastTimestamp = performance.now();
+    let lastDraw = 0;
     const tick = (now: number): void => {
-      const deltaSec = Math.min(0.1, Math.max(0, (now - lastTimestamp) * 0.001));
-      lastTimestamp = now;
-      elapsedRef.current += deltaSec;
-      drawFrame();
+      const minInterval = 1000 / budgetRef.current.targetFps;
+      if (now - lastDraw >= minInterval) {
+        const deltaSec = Math.min(0.1, Math.max(0, (now - lastTimestamp) * 0.001));
+        lastTimestamp = now;
+        lastDraw = now;
+        elapsedRef.current += deltaSec;
+        drawFrame();
+      }
       rafId = window.requestAnimationFrame(tick);
     };
 
@@ -151,7 +173,7 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [isInView, isReduced, drawFrame]);
+  }, [isInView, isReduced, budget.shaderScale, drawFrame]);
 
   const handlePointerDown = (event: PointerEvent<HTMLCanvasElement>): void => {
     event.currentTarget.setPointerCapture(event.pointerId);

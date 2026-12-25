@@ -6,6 +6,7 @@ export const SDF_CORE_FRAGMENT_SHADER = `
   uniform float uMode;
   uniform float uTwist;
   uniform float uCell;
+  uniform float uMaxSteps;
 
   mat2 rot(float a) {
     float s = sin(a), c = cos(a);
@@ -80,6 +81,7 @@ export const SDF_CORE_FRAGMENT_SHADER = `
     float t = 0.0, glow = 0.0;
     bool hit = false;
     for (int i = 0; i < 60; i++) {
+      if (float(i) >= uMaxSteps) break;
       float d = map(ro + rd * t);
       glow += 0.012 / (0.08 + abs(d) * 2.4);
       if (d < 0.002) { hit = true; break; }
