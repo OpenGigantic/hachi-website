@@ -3,6 +3,7 @@ import { Button } from '../../../components/ui/Button';
 import { StatusPill } from '../../../components/ui/StatusPill';
 import { useInViewport } from '../../../lib/hooks/useInViewport';
 import { useReducedMotion } from '../../../lib/hooks/useReducedMotion';
+import { usePerformanceBudget } from '../../../lib/perf/usePerformanceBudget';
 import styles from './MemoryTunnelCanvas.module.css';
 import { INITIAL_NODES, type MemoryNode, TUNNEL_SPAN } from './memoryTunnelNodes';
 import { renderMemoryTunnel } from './memoryTunnelRenderer';
@@ -13,9 +14,11 @@ export function MemoryTunnelCanvas() {
   const depthRef = useRef<number>(0);
   const waveRef = useRef<number>(-1);
   const appendCounterRef = useRef<number>(1);
+  const redrawRef = useRef<(() => void) | null>(null);
 
   const inViewport = useInViewport(containerRef);
   const reducedMotion = useReducedMotion();
+  const { budget, reportFrameMs } = usePerformanceBudget();
   const [autoCruise, setAutoCruise] = useState<boolean>(true);
   const [manualDepth, setManualDepth] = useState<number>(22);
   const [nodes, setNodes] = useState<readonly MemoryNode[]>(INITIAL_NODES);
@@ -24,16 +27,23 @@ export function MemoryTunnelCanvas() {
   );
   const depthSliderId = useId();
 
+  const liveRef = useRef({
+    autoCruise,
+    nodes,
+    maxDpr: budget.canvasMaxDpr,
+    targetFps: budget.targetFps,
+  });
+  liveRef.current.autoCruise = autoCruise;
+  liveRef.current.nodes = nodes;
+  liveRef.current.maxDpr = budget.canvasMaxDpr;
+  liveRef.current.targetFps = budget.targetFps;
+
   useEffect(() => {
-    if (!autoCruise) {
-      depthRef.current = (manualDepth / 100) * TUNNEL_SPAN;
-    }
     const container = containerRef.current;
     const canvas = canvasRef.current;
     if (!container || !canvas) {
       return;
     }
-
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       return;
@@ -41,12 +51,11 @@ export function MemoryTunnelCanvas() {
 
     let width = container.clientWidth || 640;
     let height = container.clientHeight || 380;
-
     const syncSize = (): void => {
       const rect = container.getBoundingClientRect();
       width = Math.max(280, Math.floor(rect.width));
       height = Math.max(260, Math.floor(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, budget.canvasMaxDpr);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -57,15 +66,15 @@ export function MemoryTunnelCanvas() {
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : undefined;
     observer?.observe(container);
 
-    let rafId = 0;
     let lastTime = performance.now();
     const startTime = lastTime;
 
-    const drawFrame = (now: number): void => {
+    const drawNow = (now: number): void => {
+      const frameStart = performance.now();
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (autoCruise && !reducedMotion) {
+      if (liveRef.current.autoCruise && !reducedMotion) {
         depthRef.current = (depthRef.current + dt * 2.1) % TUNNEL_SPAN;
       }
 
@@ -82,24 +91,40 @@ export function MemoryTunnelCanvas() {
         depth: depthRef.current,
         time: (now - startTime) / 1000,
         waveProgress: waveRef.current,
-        nodes,
+        nodes: liveRef.current.nodes,
         reducedMotion,
       });
+      reportFrameMs(performance.now() - frameStart);
+    };
 
+    redrawRef.current = () => drawNow(performance.now());
+    drawNow(performance.now());
+
+    let rafId = 0;
+    let lastDraw = 0;
+    const tick = (now: number): void => {
+      const minInterval = 1000 / liveRef.current.targetFps;
+      if (now - lastDraw >= minInterval) {
+        lastDraw = now;
+        drawNow(now);
+      }
       if (inViewport && !reducedMotion) {
-        rafId = window.requestAnimationFrame(drawFrame);
+        rafId = window.requestAnimationFrame(tick);
       }
     };
 
-    drawFrame(performance.now());
+    if (inViewport && !reducedMotion) {
+      rafId = window.requestAnimationFrame(tick);
+    }
 
     return () => {
+      redrawRef.current = null;
       observer?.disconnect();
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [autoCruise, inViewport, manualDepth, nodes, reducedMotion]);
+  }, [inViewport, reducedMotion, budget.canvasMaxDpr, reportFrameMs]);
 
   const handleRunGardener = (): void => {
     const seq = appendCounterRef.current;
@@ -114,24 +139,27 @@ export function MemoryTunnelCanvas() {
       kind: 'verified',
       fresh: true,
     };
-    setNodes((prev) => [...prev, newNode]);
+    const nextNodes = [...nodes, newNode];
+    liveRef.current.nodes = nextNodes;
+    setNodes(nextNodes);
     setLastAction(`Appended ${newNode.label} without modifying existing .og memory files.`);
+    if (reducedMotion) redrawRef.current?.();
   };
 
   const handleApprovePod = (): void => {
     const target = nodes.find((node) => node.kind === 'quarantine');
-    if (!target) {
-      return;
-    }
+    if (!target) return;
     const promotedLabel = target.label.replace('quarantine-', 'verified-');
-    setNodes((prev) =>
-      prev.map((node) =>
+    const nextNodes: MemoryNode[] = nodes.map(
+      (node): MemoryNode =>
         node.id === target.id
           ? { ...node, kind: 'verified', fresh: true, label: promotedLabel }
           : node,
-      ),
     );
+    liveRef.current.nodes = nextNodes;
+    setNodes(nextNodes);
     setLastAction(`Approved ${target.label} and promoted it to ${promotedLabel}.`);
+    if (reducedMotion) redrawRef.current?.();
   };
 
   const verifiedCount = nodes.filter((node) => node.kind === 'verified').length;
@@ -159,7 +187,11 @@ export function MemoryTunnelCanvas() {
             size="sm"
             variant={autoCruise ? 'outlineBrand' : 'ghost'}
             aria-pressed={autoCruise}
-            onClick={() => setAutoCruise((prev) => !prev)}
+            onClick={() => {
+              const next = !autoCruise;
+              liveRef.current.autoCruise = next;
+              setAutoCruise(next);
+            }}
           >
             {autoCruise ? 'Auto-cruise: on' : 'Manual depth'}
           </Button>
@@ -176,8 +208,12 @@ export function MemoryTunnelCanvas() {
               max={100}
               value={manualDepth}
               onChange={(event) => {
+                const pct = Number(event.target.value);
+                liveRef.current.autoCruise = false;
+                depthRef.current = (pct / 100) * TUNNEL_SPAN;
                 setAutoCruise(false);
-                setManualDepth(Number(event.target.value));
+                setManualDepth(pct);
+                if (reducedMotion) redrawRef.current?.();
               }}
               className={styles.slider}
             />

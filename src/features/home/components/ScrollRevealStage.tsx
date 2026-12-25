@@ -1,6 +1,7 @@
 import { type ChangeEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useInViewport } from '../../../lib/hooks/useInViewport';
 import { useReducedMotion } from '../../../lib/hooks/useReducedMotion';
+import { usePerformanceBudget } from '../../../lib/perf/usePerformanceBudget';
 import styles from './ScrollRevealStage.module.css';
 import { SemanticSwarmEngine, chapterIndexFromProgress, clamp01 } from './semanticSwarmEngine';
 
@@ -63,6 +64,7 @@ export function ScrollRevealStage() {
   const turbulenceRef = useRef<number>(0.45);
   const isInView = useInViewport(runwayRef);
   const isReduced = useReducedMotion();
+  const { budget, reportFrameMs } = usePerformanceBudget();
   const [chapterIdx, setChapterIdx] = useState<number>(0);
   const [progressPct, setProgressPct] = useState<number>(0);
   const [turbulence, setTurbulence] = useState<number>(0.45);
@@ -114,7 +116,7 @@ export function ScrollRevealStage() {
     const resize = (): void => {
       const parent = canvas.parentElement;
       if (!parent) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, budget.canvasMaxDpr);
       width = parent.clientWidth;
       height = parent.clientHeight;
       canvas.width = Math.max(1, Math.floor(width * dpr));
@@ -132,15 +134,20 @@ export function ScrollRevealStage() {
     };
 
     const staticStop = CHAPTERS[staticChapter]?.stop ?? 0.53;
+    const minFrameMs = 1000 / Math.max(1, budget.targetFps);
     let currentP = isReduced ? staticStop : readProgress();
-    let lastTs = performance.now();
+    let lastDrawTs = 0;
     let lastIdx = -1;
     let lastPct = -1;
     let rafId = 0;
 
     const draw = (now: number): void => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
+      if (isInView && !isReduced) rafId = window.requestAnimationFrame(draw);
+      if (!isReduced && lastDrawTs > 0 && now - lastDrawTs < minFrameMs - 1.5) return;
+      const dt =
+        lastDrawTs > 0 ? Math.min(0.05, Math.max(0.001, (now - lastDrawTs) / 1000)) : 0.016;
+      lastDrawTs = now;
+      const workStart = performance.now();
       if (!isReduced) {
         currentP += (readProgress() - currentP) * (1 - Math.exp(-dt * 9));
         const nextIdx = chapterIndexFromProgress(currentP);
@@ -164,8 +171,9 @@ export function ScrollRevealStage() {
         dt,
         turbulence: turbulenceRef.current,
         staticSnap: isReduced,
+        activeCount: budget.particleCount,
       });
-      if (isInView && !isReduced) rafId = window.requestAnimationFrame(draw);
+      if (!isReduced) reportFrameMs(performance.now() - workStart);
     };
 
     if (isInView || isReduced) rafId = window.requestAnimationFrame(draw);
@@ -173,7 +181,7 @@ export function ScrollRevealStage() {
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
     };
-  }, [isInView, isReduced, staticChapter]);
+  }, [isInView, isReduced, staticChapter, budget, reportFrameMs]);
 
   return (
     <section
