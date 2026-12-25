@@ -1,0 +1,18 @@
+.loop {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.trace {
+  stroke-dasharray: 58 173;
+  animation: loopTrace 1.8s linear infinite;
+}
+
+@keyframes loopTrace {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -231;
+  }
+}
