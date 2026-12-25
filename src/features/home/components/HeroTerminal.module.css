@@ -1,0 +1,119 @@
+.shell {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-canvas);
+  overflow: hidden;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  background-color: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.body {
+  padding: var(--space-5);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.prompt {
+  color: var(--color-brand);
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.trust {
+  color: var(--color-trust);
+}
+
+.ok {
+  color: var(--color-success);
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+.leashCard {
+  border: 1px solid var(--color-brand-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  padding: var(--space-4);
+  font-family: var(--font-body);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.leashHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.leashCmd {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  background-color: var(--color-canvas);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+}
+
+.leashWhy {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.leashActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+}
+
+.btnGroup {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.footer {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.track {
+  flex: 1;
+  height: 0.3125rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-elevated);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background-color: var(--color-trust);
+  transition: width var(--dur-slow) var(--ease-hachi);
+}
