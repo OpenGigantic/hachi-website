@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { HachiMark } from '../brand/HachiMark';
 import { AsciiMascotCanvas, type MascotPose } from '../ui/AsciiMascotCanvas';
+import { AmbientBackground } from './AmbientBackground';
 import styles from './SiteLayout.module.css';
 
 const NAV_ITEMS = [
@@ -23,7 +24,8 @@ export function SiteLayout() {
   const [pose, setPose] = useState<MascotPose>('watch');
 
   return (
-    <>
+    <div className={styles.siteShell}>
+      <AmbientBackground />
       <header className={styles.header}>
         <div className={`container ${styles.navInner}`}>
           <Link to="/" className={styles.brand} aria-label="hachi home">
@@ -61,7 +63,7 @@ export function SiteLayout() {
         </div>
       </header>
 
-      <main>
+      <main className={styles.main}>
         <Outlet />
       </main>
 
@@ -115,6 +117,6 @@ export function SiteLayout() {
           </div>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

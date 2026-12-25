@@ -6,8 +6,10 @@ export interface TelemetryCardProps {
   tag: string;
   title: string;
   headerRight?: ReactNode;
+  visual?: ReactNode;
   footer?: ReactNode;
   isFeatured?: boolean;
+  className?: string;
   children: ReactNode;
 }
 
@@ -16,8 +18,10 @@ export function TelemetryCard({
   tag,
   title,
   headerRight,
+  visual,
   footer,
   isFeatured = false,
+  className,
   children,
 }: TelemetryCardProps) {
   const handlePointerMove = (event: PointerEvent<HTMLElement>): void => {
@@ -26,11 +30,12 @@ export function TelemetryCard({
     event.currentTarget.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
   };
 
+  const classes = [styles.card, isFeatured ? styles.featured : '', className ?? '']
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <article
-      className={`${styles.card} ${isFeatured ? styles.featured : ''}`}
-      onPointerMove={handlePointerMove}
-    >
+    <article className={classes} onPointerMove={handlePointerMove}>
       <span className={styles.tickTopLeft} aria-hidden="true" />
       <span className={styles.tickBottomRight} aria-hidden="true" />
 
@@ -41,6 +46,8 @@ export function TelemetryCard({
         </span>
         {headerRight ?? null}
       </div>
+
+      {visual ? <div className={styles.visualStage}>{visual}</div> : null}
 
       <div className={styles.body}>
         <h3 className={styles.title}>{title}</h3>
