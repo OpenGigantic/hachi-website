@@ -1,0 +1,88 @@
+/* Hachi product website design tokens.
+ * Canonical dark tokens aligned with docs/brand/hachi-token.css and design-system/SKILL.md. */
+
+:root {
+  /* Surfaces */
+  --color-void: #050507;
+  --color-canvas: #16151a;
+  --color-surface: #201e25;
+  --color-elevated: #27242e;
+  --color-glass: rgba(16, 15, 20, 0.72);
+  --color-nav-glass: rgba(5, 5, 7, 0.84);
+
+  /* Hairline borders */
+  --color-line: #322f38;
+  --color-line-strong: #464250;
+
+  /* Ink */
+  --color-ink: #fbf7ef;
+  --color-ink-soft: #d7d1c6;
+  --color-muted: #9c968c;
+
+  /* Brand & semantic accents (Torii red is the single primary accent) */
+  --color-brand: #e25a44;
+  --color-brand-hover: #ee6d58;
+  --color-brand-dim: rgba(226, 90, 68, 0.14);
+  --color-brand-border: rgba(226, 90, 68, 0.46);
+
+  /* Canonical mascot tones (never recolored) */
+  --color-mascot-red: #d64933;
+  --color-mascot-cream: #f3e9d2;
+  --color-mascot-ink: #1c1a20;
+
+  /* Secondary & states */
+  --color-trust: #8ca9d8;
+  --color-trust-dim: rgba(140, 169, 216, 0.14);
+  --color-working: #e0922e;
+  --color-working-dim: rgba(224, 146, 46, 0.16);
+  --color-success: #3f9d6b;
+  --color-success-dim: rgba(63, 157, 107, 0.16);
+  --color-danger: #d9534f;
+  --color-danger-dim: rgba(217, 83, 79, 0.16);
+
+  /* Typography (two weights only: 400 and 500) */
+  --font-display: "General Sans", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-ui: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: clamp(1.75rem, 3.2vw, 2.5rem);
+  --text-hero: clamp(2.25rem, 4.8vw, 3.625rem);
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Motion (Hachi shared curve & durations) */
+  --ease-hachi: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-mid: 200ms;
+  --dur-slow: 320ms;
+
+  /* Layout */
+  --container-max: 75rem;
+  --nav-height: 4rem;
+  --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
