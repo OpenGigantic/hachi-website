@@ -5,6 +5,17 @@ const LAYERS: readonly string[] = ['Security Guards', 'ExecutionLoop', 'Gateway'
 const TONES: readonly string[] = ['#d7d1c694', '#e25a44e6', '#8ca9d8bd'];
 const { sin, cos, min, max, sqrt, exp, floor, abs, PI } = Math;
 
+interface Geom {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  sc: number;
+  sec: number;
+  cY: number;
+  sY: number;
+}
+
 export interface SwarmFrame {
   readonly ctx: CanvasRenderingContext2D;
   readonly width: number;
@@ -24,20 +35,17 @@ export const chapterIndexFromProgress = (p: number): number =>
 const sm = (t: number): number => t * t * (3 - 2 * t);
 const step = (a: number, b: number, x: number): number => sm(clamp01((x - a) / (b - a)));
 const seed = (i: number, s: number): number => abs((sin(i * 12.9898 + s * 78.233) * 43758.5) % 1);
+const isoX = (g: Geom, x: number, z: number): number => g.cx + x * g.cY - z * g.sY;
+const isoY = (g: Geom, x: number, z: number, y: number): number =>
+  g.cy + (x * g.sY + z * g.cY) * 0.44 - y;
 
 function drawBackdrops(
   ctx: CanvasRenderingContext2D,
   ws: Float32Array,
-  cx: number,
-  cy: number,
-  w: number,
-  h: number,
-  sc: number,
-  sec: number,
-  cosYaw: number,
-  sinYaw: number,
+  g: Geom,
   ch0Grad: CanvasGradient | null,
 ): void {
+  const { cx, cy, w, h, sc, sec } = g;
   const st = (col: string, lw: number, fn: () => void): void => {
     ctx.strokeStyle = col;
     ctx.lineWidth = lw;
@@ -55,18 +63,16 @@ function drawBackdrops(
     ctx.fillText(s, x, y);
   };
   ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
-  const w0 = ws[0] ?? 0;
-  if (w0 > 0.02) {
-    ctx.globalAlpha = w0;
+  if ((ws[0] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[0] ?? 0;
     if (ch0Grad) {
       ctx.fillStyle = ch0Grad;
       ctx.fillRect(0, 0, w, h);
     }
     seg(cx - 170, cy, cx + 170, cy, '#e25a4457', 1);
   }
-  const w1 = ws[1] ?? 0;
-  if (w1 > 0.02) {
-    ctx.globalAlpha = w1;
+  if ((ws[1] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[1] ?? 0;
     const hf = min(w * 0.14, 122);
     const gp = min(h * 0.115, 60);
     const q = [-hf, hf, hf, -hf];
@@ -76,20 +82,17 @@ function drawBackdrops(
         for (let c = 0; c < 4; c++) {
           const lx = q[c] ?? 0;
           const lz = q[(c + 3) % 4] ?? 0;
-          ctx.lineTo(cx + lx * cosYaw - lz * sinYaw, cy + (lx * sinYaw + lz * cosYaw) * 0.44 - y);
+          ctx.lineTo(isoX(g, lx, lz), isoY(g, lx, lz, y));
         }
         ctx.closePath();
         ctx.fillStyle = '#16151a73';
         ctx.fill();
       });
-      const lx = cx + hf * cosYaw + hf * sinYaw;
-      const ly = cy + (hf * sinYaw - hf * cosYaw) * 0.44 - y;
-      lb(LAYERS[idx] ?? '', lx + 10, ly + 4, '#d7d1c6d1');
+      lb(LAYERS[idx] ?? '', isoX(g, hf, -hf) + 10, isoY(g, hf, -hf, y) + 4, '#d7d1c6d1');
     }
   }
-  const w2 = ws[2] ?? 0;
-  if (w2 > 0.02) {
-    ctx.globalAlpha = w2;
+  if ((ws[2] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[2] ?? 0;
     const rY = cy - sc * 0.22;
     const cY = cy + sc * 0.18;
     const sp = min(w * 0.16, 145);
@@ -104,9 +107,8 @@ function drawBackdrops(
     lb('::index', cx + 42, rY + 4, '#8ca9d8');
     lb('248 tk', cx + 62, cY + 4, '#e25a44');
   }
-  const w3 = ws[3] ?? 0;
-  if (w3 > 0.02) {
-    ctx.globalAlpha = w3;
+  if ((ws[3] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[3] ?? 0;
     const scx = cx - min(w * 0.04, 34);
     const wx = scx + min(w * 0.17, 154);
     const wh = min(h * 0.28, 156);
@@ -119,9 +121,8 @@ function drawBackdrops(
     lb('$1.00', wx + 10, cy - wh + 14, '#e25a44');
     lb('PermissionGate', scx - 48, cy - rO - 12, '#8ca9d8');
   }
-  const w4 = ws[4] ?? 0;
-  if (w4 > 0.02) {
-    ctx.globalAlpha = w4;
+  if ((ws[4] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[4] ?? 0;
     const rx = min(w * 0.26, 224);
     st('#e25a448a', 2.2, () => {
       for (let s = 0; s <= 96; s++) {
@@ -139,6 +140,7 @@ export class SemanticSwarmEngine {
   private readonly seeds = new Float32Array(MAX_N * 4);
   private readonly tones = new Uint8Array(MAX_N);
   private readonly ws = new Float32Array(5);
+  private readonly g: Geom = { cx: 0, cy: 0, w: 0, h: 0, sc: 0, sec: 0, cY: 1, sY: 0 };
   private initCount = 0;
   private ptrX = 0;
   private ptrY = 0;
@@ -169,13 +171,14 @@ export class SemanticSwarmEngine {
     this.ptrTarget = active ? 1 : 0;
   }
 
-  private ensureGradients(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    w: number,
-    h: number,
-  ): void {
+  private setTmp(x: number, y: number, tone: number): void {
+    this.tmpX = x;
+    this.tmpY = y;
+    this.tmpTone = tone;
+  }
+
+  private ensureGradients(ctx: CanvasRenderingContext2D): void {
+    const { cx, cy, w, h } = this.g;
     if (ctx === this.bgCtx && w === this.bgW && h === this.bgH && this.bgGrad) return;
     const bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, max(w, h) * 0.58);
     bg.addColorStop(0, '#e25a441f');
@@ -191,19 +194,8 @@ export class SemanticSwarmEngine {
     this.bgH = h;
   }
 
-  private computeTarget(
-    ch: number,
-    i: number,
-    invCount: number,
-    cx: number,
-    cy: number,
-    w: number,
-    h: number,
-    sc: number,
-    sec: number,
-    cosYaw: number,
-    sinYaw: number,
-  ): void {
+  private computeTarget(ch: number, i: number, invCount: number): void {
+    const { cx, cy, w, h, sc, sec } = this.g;
     const k = i * 4;
     const s0 = this.seeds[k] ?? 0;
     const s1 = this.seeds[k + 1] ?? 0;
@@ -215,10 +207,7 @@ export class SemanticSwarmEngine {
       const r = core ? 1 : s2 ** 0.56;
       const rx = core ? min(w * 0.2, 170) * (0.35 + s1 * 0.65) : min(w * 0.34, 290) * r;
       const ry = core ? 24 * (0.4 + s2 * 0.6) : min(h * 0.33, 210) * r;
-      this.tmpX = cx + cos(a) * rx;
-      this.tmpY = cy + sin(a) * ry;
-      this.tmpTone = core ? 1 : s1 > 0.72 ? 2 : 0;
-      return;
+      return this.setTmp(cx + cos(a) * rx, cy + sin(a) * ry, core ? 1 : s1 > 0.72 ? 2 : 0);
     }
     if (ch === 1) {
       const pl = i % 4;
@@ -227,10 +216,12 @@ export class SemanticSwarmEngine {
       const e = s2 < 0.26 ? floor(s2 * 16) % 4 : -1;
       const lx = e === 0 ? -hf : e === 1 ? hf : (s0 * 2 - 1) * hf;
       const lz = e === 2 ? -hf : e === 3 ? hf : (s1 * 2 - 1) * hf;
-      this.tmpX = cx + lx * cosYaw - lz * sinYaw;
-      this.tmpY = cy + (lx * sinYaw + lz * cosYaw) * 0.44 - (pl * gp - gp * 1.5);
-      this.tmpTone = pl === 0 ? 1 : pl === 1 ? 2 : 0;
-      return;
+      const y = pl * gp - gp * 1.5;
+      return this.setTmp(
+        isoX(this.g, lx, lz),
+        isoY(this.g, lx, lz, y),
+        pl === 0 ? 1 : pl === 1 ? 2 : 0,
+      );
     }
     if (ch === 2) {
       const rY = cy - sc * 0.22;
@@ -240,47 +231,44 @@ export class SemanticSwarmEngine {
       if (q < 0.22) {
         const a = s0 * TAU + sec * 0.4;
         const r = sqrt(s1) * 34;
-        this.tmpX = cx + cos(a) * r;
-        this.tmpY = rY + sin(a) * r;
-        this.tmpTone = 2;
-      } else if (q < 0.4) {
-        const t = (s0 + sec * (b === 1 ? 0.28 : 0.12)) % 1;
-        this.tmpX = cx + (bx - cx) * t + (b - 1) * 28 * sin(t * PI);
-        this.tmpY = rY + (cY - rY) * t;
-        this.tmpTone = b === 1 ? 1 : 0;
-      } else {
-        const a = s0 * TAU + sec * (b === 1 ? 0.65 : 0.2);
-        const r = sqrt(s1) * (b === 1 ? 42 : 28);
-        this.tmpX = bx + cos(a) * r;
-        this.tmpY = cY + sin(a) * r;
-        this.tmpTone = b === 1 ? 1 : 0;
+        return this.setTmp(cx + cos(a) * r, rY + sin(a) * r, 2);
       }
-      return;
+      if (q < 0.4) {
+        const t = (s0 + sec * (b === 1 ? 0.28 : 0.12)) % 1;
+        return this.setTmp(
+          cx + (bx - cx) * t + (b - 1) * 28 * sin(t * PI),
+          rY + (cY - rY) * t,
+          b === 1 ? 1 : 0,
+        );
+      }
+      const a = s0 * TAU + sec * (b === 1 ? 0.65 : 0.2);
+      const r = sqrt(s1) * (b === 1 ? 42 : 28);
+      return this.setTmp(bx + cos(a) * r, cY + sin(a) * r, b === 1 ? 1 : 0);
     }
     if (ch === 3) {
       const scx = cx - min(w * 0.04, 34);
       if (q < 0.22) {
-        this.tmpX = scx + min(w * 0.17, 154) + (s1 - 0.5) * 6;
-        this.tmpY = cy + (s0 * 2 - 1) * min(h * 0.28, 156);
-        this.tmpTone = 1;
-      } else {
-        const out = q < 0.58;
-        const mid = q < 0.88;
-        const a = s0 * TAU + sec * (out ? 0.45 : mid ? -0.65 : 0.3);
-        const base = out ? min(sc * 0.24, 138) : mid ? min(sc * 0.15, 88) : 0;
-        const r = base > 0 ? base + (s1 - 0.5) * 9 : sqrt(s1) * 30;
-        this.tmpX = scx + cos(a) * r;
-        this.tmpY = cy + sin(a) * r;
-        this.tmpTone = out ? 1 : mid ? 2 : 0;
+        return this.setTmp(
+          scx + min(w * 0.17, 154) + (s1 - 0.5) * 6,
+          cy + (s0 * 2 - 1) * min(h * 0.28, 156),
+          1,
+        );
       }
-      return;
+      const out = q < 0.58;
+      const mid = q < 0.88;
+      const a = s0 * TAU + sec * (out ? 0.45 : mid ? -0.65 : 0.3);
+      const base = out ? min(sc * 0.24, 138) : mid ? min(sc * 0.15, 88) : 0;
+      const r = base > 0 ? base + (s1 - 0.5) * 9 : sqrt(s1) * 30;
+      return this.setTmp(scx + cos(a) * r, cy + sin(a) * r, out ? 1 : mid ? 2 : 0);
     }
     const u = s0 * TAU + sec * 0.52;
     const rx = min(w * 0.26, 224);
     const br = sin(u * 2 + s2 * TAU) * 10 + (s1 - 0.5) * 12;
-    this.tmpX = cx + sin(u) * rx + cos(u) * br * 0.4;
-    this.tmpY = cy + sin(u) * cos(u) * rx * 0.95 + br;
-    this.tmpTone = i % 3 === 0 ? 1 : i % 7 === 0 ? 2 : 0;
+    this.setTmp(
+      cx + sin(u) * rx + cos(u) * br * 0.4,
+      cy + sin(u) * cos(u) * rx * 0.95 + br,
+      i % 3 === 0 ? 1 : i % 7 === 0 ? 2 : 0,
+    );
   }
 
   public render(f: SwarmFrame): void {
@@ -289,10 +277,16 @@ export class SemanticSwarmEngine {
     const invCount = 1 / count;
     const cx = w * (w < 760 ? 0.5 : 0.66);
     const cy = h * 0.5;
-    const sc = min(w, h);
     const yaw = 0.72 + sin(sec * 0.32) * 0.08;
-    const cosYaw = cos(yaw);
-    const sinYaw = sin(yaw);
+    const g = this.g;
+    g.cx = cx;
+    g.cy = cy;
+    g.w = w;
+    g.h = h;
+    g.sc = min(w, h);
+    g.sec = sec;
+    g.cY = cos(yaw);
+    g.sY = sin(yaw);
     const a = step(0.16, 0.24, p);
     const b = step(0.38, 0.46, p);
     const c = step(0.6, 0.68, p);
@@ -302,13 +296,13 @@ export class SemanticSwarmEngine {
     this.ws[2] = b * (1 - c);
     this.ws[3] = c * (1 - d);
     this.ws[4] = d;
-    this.ensureGradients(ctx, cx, cy, w, h);
+    this.ensureGradients(ctx);
     ctx.clearRect(0, 0, w, h);
     if (this.bgGrad) {
       ctx.fillStyle = this.bgGrad;
       ctx.fillRect(0, 0, w, h);
     }
-    drawBackdrops(ctx, this.ws, cx, cy, w, h, sc, sec, cosYaw, sinYaw, this.ch0Grad);
+    drawBackdrops(ctx, this.ws, g, this.ch0Grad);
     this.ptrAlpha += ((f.staticSnap ? 0 : this.ptrTarget) - this.ptrAlpha) * (1 - exp(-dt * 8));
     const damp = exp(-dt * 6.4);
     const ptrActive = this.ptrAlpha > 0.01;
@@ -321,7 +315,7 @@ export class SemanticSwarmEngine {
       for (let ch = 0; ch < 5; ch++) {
         const cw = this.ws[ch] ?? 0;
         if (cw <= 0.005) continue;
-        this.computeTarget(ch, i, invCount, cx, cy, w, h, sc, sec, cosYaw, sinYaw);
+        this.computeTarget(ch, i, invCount);
         tx += this.tmpX * cw;
         ty += this.tmpY * cw;
         if (ch === chapterIndex || cw > 0.5) tone = this.tmpTone;
