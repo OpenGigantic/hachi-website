@@ -1,17 +1,41 @@
 .shell {
+  position: relative;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background-color: var(--color-void);
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
+.tickTopLeft,
+.tickBottomRight {
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.tickTopLeft {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--color-brand);
+  border-left: 2px solid var(--color-brand);
+}
+
+.tickBottomRight {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--color-brand);
+  border-right: 2px solid var(--color-brand);
+}
+
 .viewport {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  min-height: 18rem;
+  min-height: 19rem;
   background-color: var(--color-void);
 }
 
@@ -59,7 +83,7 @@
   padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .passRow {
@@ -71,28 +95,41 @@
   gap: var(--space-2);
 }
 
-.twistRow {
+.sliderGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.sliderRow {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
-.twistLabel {
-  font-size: var(--text-sm);
-  color: var(--color-ink-soft);
+.sliderLabel {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
 }
 
-.twistSlider {
+.slider {
   width: 100%;
   accent-color: var(--color-brand);
   cursor: pointer;
 }
 
-.twistValue {
+.sliderValue {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--color-muted);
+  color: var(--color-ink-soft);
   min-width: 2.75rem;
   text-align: right;
+}
+
+@media (max-width: 640px) {
+  .sliderGrid {
+    grid-template-columns: 1fr;
+  }
 }

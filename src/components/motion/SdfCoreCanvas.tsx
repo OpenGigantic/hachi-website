@@ -1,15 +1,19 @@
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '../../../components/ui/Button';
-import { useInViewport } from '../../../lib/hooks/useInViewport';
-import { useReducedMotion } from '../../../lib/hooks/useReducedMotion';
-import { type QuadProgram, createQuadProgram } from '../../../lib/webgl/createQuadProgram';
-import { SDF_CORE_FRAGMENT_SHADER } from '../../../lib/webgl/sdfCoreShader';
+import { type PointerEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useInViewport } from '../../lib/hooks/useInViewport';
+import { useReducedMotion } from '../../lib/hooks/useReducedMotion';
+import { type QuadProgram, createQuadProgram } from '../../lib/webgl/createQuadProgram';
+import { SDF_CORE_FRAGMENT_SHADER } from '../../lib/webgl/sdfCoreShader';
+import { Button } from '../ui/Button';
 import styles from './SdfCoreCanvas.module.css';
 
-type GpuPassMode = 0 | 1 | 2;
+export type SdfPassMode = 0 | 1 | 2;
+
+export interface SdfCoreCanvasProps {
+  initialMode?: SdfPassMode;
+}
 
 interface PassOption {
-  readonly mode: GpuPassMode;
+  readonly mode: SdfPassMode;
   readonly label: string;
 }
 
@@ -35,13 +39,16 @@ const PASS_OPTIONS: readonly PassOption[] = [
   { mode: 2, label: 'GPU ASCII' },
 ];
 
-export function SdfCoreCanvas() {
+export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
+  const twistId = useId();
+  const cellId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gpuRef = useRef<GpuHandle | null>(null);
   const [hasWebGL, setHasWebGL] = useState<boolean>(true);
-  const [passMode, setPassMode] = useState<GpuPassMode>(0);
-  const [twist, setTwist] = useState<number>(0.95);
+  const [passMode, setPassMode] = useState<SdfPassMode>(initialMode);
+  const [twist, setTwist] = useState<number>(1.35);
+  const [cellSize, setCellSize] = useState<number>(6);
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
   const isInView = useInViewport(wrapRef);
@@ -50,11 +57,13 @@ export function SdfCoreCanvas() {
   const rotRef = useRef({ x: 0.45, y: 0.25 });
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 });
   const elapsedRef = useRef<number>(0.6);
-  const modeRef = useRef<GpuPassMode>(passMode);
+  const modeRef = useRef<SdfPassMode>(passMode);
   const twistRef = useRef<number>(twist);
+  const cellRef = useRef<number>(cellSize);
 
   modeRef.current = passMode;
   twistRef.current = twist;
+  cellRef.current = cellSize;
 
   const drawFrame = useCallback((): void => {
     const handle = gpuRef.current;
@@ -68,7 +77,7 @@ export function SdfCoreCanvas() {
     quad.gl.uniform2f(uniforms.rot, rotRef.current.x, rotRef.current.y);
     quad.gl.uniform1f(uniforms.mode, modeRef.current);
     quad.gl.uniform1f(uniforms.twist, twistRef.current);
-    quad.gl.uniform1f(uniforms.cell, 6.0);
+    quad.gl.uniform1f(uniforms.cell, cellRef.current);
     quad.draw();
   }, []);
 
@@ -174,25 +183,28 @@ export function SdfCoreCanvas() {
 
   return (
     <div className={styles.shell}>
+      <span className={styles.tickTopLeft} aria-hidden="true" />
+      <span className={styles.tickBottomRight} aria-hidden="true" />
+
       <div ref={wrapRef} className={styles.viewport}>
         {hasWebGL ? (
           <>
             <canvas
               ref={canvasRef}
               className={`${styles.canvas} ${isDragging ? styles.canvasDragging : ''}`}
-              aria-label="Interactive ObjectGraph signed distance field core. Drag to orbit."
+              aria-label="Interactive GPU raymarched SDF core. Drag to orbit."
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
             />
             <span className={styles.hint}>
-              {isReduced ? 'Static frame · Drag to orbit' : 'Drag to orbit · Pauses offscreen'}
+              {isReduced ? 'Static frame · Drag to orbit' : 'Drag to orbit · GPU GLSL'}
             </span>
           </>
         ) : (
           <div className={styles.fallback}>
-            WebGL is unavailable in this browser. The .og index router below remains interactive.
+            WebGL is unavailable in this browser. Interactive controls remain available.
           </div>
         )}
       </div>
@@ -216,26 +228,50 @@ export function SdfCoreCanvas() {
           ))}
         </fieldset>
 
-        <div className={styles.twistRow}>
-          <label htmlFor="sdf-twist-slider" className={styles.twistLabel}>
-            Torus twist
-          </label>
-          <input
-            id="sdf-twist-slider"
-            type="range"
-            min={0}
-            max={2.4}
-            step={0.05}
-            value={twist}
-            onChange={(event) => {
-              const nextTwist = Number(event.target.value);
-              twistRef.current = nextTwist;
-              setTwist(nextTwist);
-              drawFrame();
-            }}
-            className={styles.twistSlider}
-          />
-          <span className={styles.twistValue}>{twist.toFixed(2)}</span>
+        <div className={styles.sliderGrid}>
+          <div className={styles.sliderRow}>
+            <label htmlFor={twistId} className={styles.sliderLabel}>
+              Twist
+            </label>
+            <input
+              id={twistId}
+              type="range"
+              min={0.2}
+              max={3.0}
+              step={0.1}
+              value={twist}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                twistRef.current = next;
+                setTwist(next);
+                drawFrame();
+              }}
+              className={styles.slider}
+            />
+            <span className={styles.sliderValue}>{twist.toFixed(1)}</span>
+          </div>
+
+          <div className={styles.sliderRow}>
+            <label htmlFor={cellId} className={styles.sliderLabel}>
+              Cell
+            </label>
+            <input
+              id={cellId}
+              type="range"
+              min={3}
+              max={12}
+              step={1}
+              value={cellSize}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                cellRef.current = next;
+                setCellSize(next);
+                drawFrame();
+              }}
+              className={styles.slider}
+            />
+            <span className={styles.sliderValue}>{cellSize} px</span>
+          </div>
         </div>
       </div>
     </div>

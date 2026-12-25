@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import styles from './OgPage.module.css';
-import { SdfCoreCanvas } from './components/SdfCoreCanvas';
+import { SdfCoreCanvas } from '../../components/motion/SdfCoreCanvas';
 
 interface SampleQuery {
   readonly id: string;
