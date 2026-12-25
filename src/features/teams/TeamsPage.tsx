@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { type HachiStatus, StatusPill } from '../../components/ui/StatusPill';
+import { TelemetryCard } from '../../components/ui/TelemetryCard';
 import styles from './TeamsPage.module.css';
 
 type PermissionTier = 'sandbox' | 'guided' | 'unrestricted';
 
 interface WorkflowCard {
   readonly id: string;
+  readonly tag: string;
   readonly title: string;
   readonly status: HachiStatus;
   readonly copy: string;
@@ -14,16 +16,14 @@ interface WorkflowCard {
 }
 
 interface TierSpec {
-  readonly id: PermissionTier;
-  readonly label: string;
   readonly summary: string;
-  readonly approvalBehavior: string;
-  readonly quarantineBehavior: string;
+  readonly behavior: string;
 }
 
 const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   {
     id: 'google-workspace',
+    tag: 'Workspace triage',
     title: 'Gmail, Calendar, and Drive triage',
     status: 'on watch',
     copy: 'Sort incoming mail, prepare draft replies for review, summarize shared Drive documents, and find open meeting times without manual inbox sorting.',
@@ -31,6 +31,7 @@ const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   },
   {
     id: 'notes',
+    tag: 'Notes and schedules',
     title: 'Notion and local notes',
     status: 'working',
     copy: 'Turn meeting transcripts into action lists, keep local markdown folders organized, and update Notion project pages on a set schedule.',
@@ -38,6 +39,7 @@ const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   },
   {
     id: 'channels',
+    tag: 'Channel watch',
     title: 'Telegram, Slack, Discord, and WhatsApp watch',
     status: 'on watch',
     copy: 'Track routine questions across team channels, gather daily status updates, and deliver one concise digest instead of constant notifications.',
@@ -45,6 +47,7 @@ const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   },
   {
     id: 'reports',
+    tag: 'Web and reports',
     title: 'Browser and report drafting',
     status: 'done',
     copy: 'Collect facts from approved web pages, assemble weekly operations reports, and format checklists ready for a final human read-through.',
@@ -54,34 +57,22 @@ const WORKFLOW_CARDS: readonly WorkflowCard[] = [
 
 const TIER_SPECS: Record<PermissionTier, TierSpec> = {
   sandbox: {
-    id: 'sandbox',
-    label: 'sandbox',
     summary:
       'Default tier. Reads workspace files and prepares drafts while blocking shell commands and external writes until approved.',
-    approvalBehavior:
-      'Every write outside the workspace, external send, and shell command pauses for your yes or no.',
-    quarantineBehavior:
-      'Unfamiliar tool calls and untrusted inputs enter the quarantine queue before execution.',
+    behavior:
+      'Every write outside the workspace, external send, and shell command pauses for your yes or no. Unfamiliar tool calls and untrusted inputs enter the quarantine queue before execution.',
   },
   guided: {
-    id: 'guided',
-    label: 'guided',
     summary:
       'Balanced tier for daily operations. Pre-approved workspace tools run automatically while irreversible or external actions ask first.',
-    approvalBehavior:
-      'Routine workspace edits run unattended; file deletes, setting changes, and outbound sends ask first.',
-    quarantineBehavior:
-      'Higher-impact requests and unverified external triggers pause in the quarantine queue.',
+    behavior:
+      'Routine workspace edits run unattended; file deletes, setting changes, and outbound sends ask first. Higher-impact requests and unverified external triggers pause in the quarantine queue.',
   },
   unrestricted: {
-    id: 'unrestricted',
-    label: 'unrestricted',
     summary:
       'Full local execution for trusted solo machines. Runs enabled tools without per-action prompts while keeping spend caps and audit logs active.',
-    approvalBehavior:
-      'Enabled tools run without approval prompts; daily budget limits still refuse over-cap calls.',
-    quarantineBehavior:
-      'Policy blocks are bypassed for approved tools, while refused budget calls remain in the audit log.',
+    behavior:
+      'Enabled tools run without approval prompts; daily budget limits still refuse over-cap calls. Policy blocks are bypassed for approved tools, while refused budget calls remain in the audit log.',
   },
 };
 
@@ -94,6 +85,24 @@ export function TeamsPage() {
   const activeTier = TIER_SPECS[tier];
   const formattedDaily = `$${dailyBudget.toFixed(2)}`;
   const formattedMonthly = `$${(dailyBudget * 30).toFixed(2)}`;
+  const activeRules = [
+    {
+      title: 'Worst-case pre-call cost refusal',
+      text: `Before sending a request to a model, Hachi calculates the worst-case token cost and refuses the call if it would cross ${formattedDaily} today. Your 30-day spend cannot exceed ${formattedMonthly}.`,
+    },
+    {
+      title: 'Permission and quarantine queue',
+      text: activeTier.behavior,
+    },
+    {
+      title: 'OS keyring secrets',
+      text: "API keys and connector tokens stay in your machine's OS keyring, resolved only when a tool runs and kept out of plain-text prompts.",
+    },
+    {
+      title: 'Readable .og changelog audit trail',
+      text: 'Every skill file logs updates in a plain-text ::changelog section so managers can inspect what changed, when, and why.',
+    },
+  ];
 
   return (
     <div className={styles.page}>
@@ -125,15 +134,18 @@ export function TeamsPage() {
           </div>
 
           <div className={styles.workflowGrid}>
-            {WORKFLOW_CARDS.map((card) => (
-              <article key={card.id} className={styles.card}>
-                <div className={styles.cardHeader}>
-                  <h3 className={styles.cardTitle}>{card.title}</h3>
-                  <StatusPill status={card.status} />
-                </div>
-                <p className={styles.cardCopy}>{card.copy}</p>
-                <p className={styles.cardMeta}>{card.boundary}</p>
-              </article>
+            {WORKFLOW_CARDS.map((card, idx) => (
+              <TelemetryCard
+                key={card.id}
+                index={String(idx + 1).padStart(2, '0')}
+                tag={card.tag}
+                title={card.title}
+                headerRight={<StatusPill status={card.status} />}
+                footer={card.boundary}
+                isFeatured={idx === 0}
+              >
+                <p className={styles.bodyCopy}>{card.copy}</p>
+              </TelemetryCard>
             ))}
           </div>
         </div>
@@ -151,91 +163,80 @@ export function TeamsPage() {
             </p>
           </div>
 
-          <div className={styles.planner}>
-            <div className={styles.controls}>
-              <div className={styles.controlGroup}>
-                <div className={styles.labelRow}>
-                  <label htmlFor="daily-budget-slider" className={styles.label}>
-                    Daily budget limit
-                  </label>
-                  <span className={styles.budgetValue}>{formattedDaily} / day</span>
-                </div>
-                <input
-                  id="daily-budget-slider"
-                  type="range"
-                  min={0.5}
-                  max={10}
-                  step={0.25}
-                  value={dailyBudget}
-                  onChange={(event) => setDailyBudget(Number(event.target.value))}
-                  className={styles.slider}
-                />
-                <div className={styles.sliderScale}>
-                  <span>$0.50</span>
-                  <span>30-day ceiling: {formattedMonthly}</span>
-                  <span>$10.00</span>
-                </div>
-              </div>
-
-              <div className={styles.controlGroup}>
-                <span className={styles.label}>Permission tier</span>
-                <fieldset className={styles.tierButtons} aria-label="Permission tier">
-                  {TIER_ORDER.map((item) => (
-                    <Button
-                      key={item}
-                      variant={tier === item ? 'primary' : 'secondary'}
-                      size="sm"
-                      aria-pressed={tier === item}
-                      onClick={() => setTier(item)}
-                    >
-                      {TIER_SPECS[item].label}
-                    </Button>
-                  ))}
-                </fieldset>
-                <p className={styles.tierSummary}>{activeTier.summary}</p>
-              </div>
+          <div className={styles.plannerFrame}>
+            <div className={styles.plannerHeader}>
+              <span className={styles.plannerBadge}>
+                <span className={styles.eyebrowDot} aria-hidden="true" />
+                Governance simulator · live local policy
+              </span>
+              <span>
+                {formattedDaily}/day · {tier}
+              </span>
             </div>
+            <div className={styles.planner}>
+              <div className={styles.controls}>
+                <div className={styles.controlGroup}>
+                  <div className={styles.labelRow}>
+                    <label htmlFor="daily-budget-slider" className={styles.label}>
+                      Daily budget limit
+                    </label>
+                    <span className={styles.budgetValue}>{formattedDaily} / day</span>
+                  </div>
+                  <input
+                    id="daily-budget-slider"
+                    type="range"
+                    min={0.5}
+                    max={10}
+                    step={0.25}
+                    value={dailyBudget}
+                    onChange={(event) => setDailyBudget(Number(event.target.value))}
+                    className={styles.slider}
+                  />
+                  <div className={styles.sliderScale}>
+                    <span>$0.50</span>
+                    <span>30-day ceiling: {formattedMonthly}</span>
+                    <span>$10.00</span>
+                  </div>
+                </div>
 
-            <div className={styles.outcomePanel}>
-              <h3 className={styles.outcomeHeading}>
-                Active behavior at {formattedDaily}/day in {activeTier.label} mode
-              </h3>
-              <ul className={styles.ruleList}>
-                <li className={styles.ruleItem}>
-                  <div className={styles.ruleTitle}>Worst-case pre-call cost refusal</div>
-                  <p className={styles.ruleText}>
-                    Before sending a request to a model, Hachi calculates the worst-case token cost
-                    and refuses the call if it would cross {formattedDaily} today. Your 30-day spend
-                    cannot exceed {formattedMonthly}.
-                  </p>
-                </li>
-                <li className={styles.ruleItem}>
-                  <div className={styles.ruleTitle}>Permission and quarantine queue</div>
-                  <p className={styles.ruleText}>
-                    {activeTier.approvalBehavior} {activeTier.quarantineBehavior}
-                  </p>
-                </li>
-                <li className={styles.ruleItem}>
-                  <div className={styles.ruleTitle}>OS keyring secrets</div>
-                  <p className={styles.ruleText}>
-                    API keys and connector tokens stay in your machine&apos;s OS keyring, resolved
-                    only when a tool runs and kept out of plain-text prompts.
-                  </p>
-                </li>
-                <li className={styles.ruleItem}>
-                  <div className={styles.ruleTitle}>Readable .og changelog audit trail</div>
-                  <p className={styles.ruleText}>
-                    Every skill file logs updates in a plain-text ::changelog section so managers
-                    can inspect what changed, when, and why.
-                  </p>
-                </li>
-              </ul>
+                <div className={styles.controlGroup}>
+                  <span className={styles.label}>Permission tier</span>
+                  <fieldset className={styles.tierButtons} aria-label="Permission tier">
+                    {TIER_ORDER.map((item) => (
+                      <Button
+                        key={item}
+                        variant={tier === item ? 'primary' : 'secondary'}
+                        size="sm"
+                        aria-pressed={tier === item}
+                        onClick={() => setTier(item)}
+                      >
+                        {item}
+                      </Button>
+                    ))}
+                  </fieldset>
+                  <p className={styles.tierSummary}>{activeTier.summary}</p>
+                </div>
+              </div>
+
+              <div className={styles.outcomePanel}>
+                <h3 className={styles.outcomeHeading}>
+                  Active behavior at {formattedDaily}/day in {tier} mode
+                </h3>
+                <ul className={styles.ruleList}>
+                  {activeRules.map((rule) => (
+                    <li key={rule.title} className={styles.ruleItem}>
+                      <div className={styles.label}>{rule.title}</div>
+                      <p className={styles.ruleText}>{rule.text}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
 
           <aside className={styles.scopeNote} aria-label="Deployment scope">
             <h3 className={styles.scopeTitle}>Local, single-tenant by design</h3>
-            <p className={styles.scopeCopy}>
+            <p className={styles.bodyCopy}>
               Hachi is single-tenant and runs locally on each machine. Each person installs Hachi on
               their own computer with their own OS keyring credentials, local workspace files, and
               daily spending cap. There is no shared cloud tenant holding company data.

@@ -80,28 +80,37 @@ export function SecurityPage() {
         </div>
 
         <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Control</th>
-                <th scope="col">Enforcement</th>
-                <th scope="col">Why it holds</th>
-                <th scope="col">State</th>
-              </tr>
-            </thead>
-            <tbody>
-              {SECURITY_CONTROLS.map((row) => (
-                <tr key={row.control}>
-                  <td className={styles.controlCell}>{row.control}</td>
-                  <td>{row.mechanism}</td>
-                  <td className={styles.mutedCell}>{row.guarantee}</td>
-                  <td className={styles.statusCell}>
-                    <StatusPill status={row.status} />
-                  </td>
+          <div className={styles.tableTelemetryBar}>
+            <span className={styles.telemetryLabel}>
+              <span className={styles.telemetryDot} aria-hidden="true" />
+              Runtime &amp; CI enforcement matrix · 5 active guards
+            </span>
+            <span className={styles.telemetryCode}>mode: code-enforced</span>
+          </div>
+          <div className={styles.tableScroll}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Control</th>
+                  <th scope="col">Enforcement</th>
+                  <th scope="col">Why it holds</th>
+                  <th scope="col">State</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {SECURITY_CONTROLS.map((row) => (
+                  <tr key={row.control}>
+                    <td className={styles.controlCell}>{row.control}</td>
+                    <td>{row.mechanism}</td>
+                    <td className={styles.mutedCell}>{row.guarantee}</td>
+                    <td className={styles.statusCell}>
+                      <StatusPill status={row.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     </div>

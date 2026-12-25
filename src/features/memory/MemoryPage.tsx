@@ -1,4 +1,5 @@
 import { type HachiStatus, StatusPill } from '../../components/ui/StatusPill';
+import { TelemetryCard } from '../../components/ui/TelemetryCard';
 import styles from './MemoryPage.module.css';
 import { MemoryTunnelCanvas } from './components/MemoryTunnelCanvas';
 
@@ -75,16 +76,18 @@ export function MemoryPage() {
         </div>
 
         <div className={styles.cardGrid}>
-          {MEMORY_CARDS.map((card) => (
-            <article key={card.title} className={styles.card}>
-              <div className={styles.cardTop}>
-                <span className={styles.cardTag}>{card.tag}</span>
-                <StatusPill status={card.status} />
-              </div>
-              <h3 className={styles.cardTitle}>{card.title}</h3>
+          {MEMORY_CARDS.map((card, idx) => (
+            <TelemetryCard
+              key={card.title}
+              index={String(idx + 1).padStart(2, '0')}
+              tag={card.tag}
+              title={card.title}
+              headerRight={<StatusPill status={card.status} />}
+              footer={card.detail}
+              isFeatured={idx === 2}
+            >
               <p className={styles.cardBody}>{card.summary}</p>
-              <p className={styles.cardDetail}>{card.detail}</p>
-            </article>
+            </TelemetryCard>
           ))}
         </div>
       </section>
