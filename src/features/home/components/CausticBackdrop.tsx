@@ -5,21 +5,43 @@ import { CAUSTIC_FRAGMENT_SHADER } from '../../../lib/webgl/causticShader';
 import { createQuadProgram } from '../../../lib/webgl/createQuadProgram';
 import styles from './CausticBackdrop.module.css';
 
+export type CausticPreset = 'flow' | 'alert' | 'sandbox';
+
 export interface CausticBackdropProps {
   pointerX: number;
   pointerY: number;
+  preset?: CausticPreset;
+  warp?: number;
 }
 
-export function CausticBackdrop({ pointerX, pointerY }: CausticBackdropProps) {
+const PRESET_INDEX: Record<CausticPreset, number> = {
+  flow: 0,
+  alert: 1,
+  sandbox: 2,
+};
+
+export function CausticBackdrop({
+  pointerX,
+  pointerY,
+  preset = 'flow',
+  warp = 1.75,
+}: CausticBackdropProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hasWebGL, setHasWebGL] = useState<boolean>(true);
   const isInView = useInViewport(wrapRef);
   const isReduced = useReducedMotion();
 
-  const pointerRef = useRef({ x: pointerX, y: pointerY });
-  pointerRef.current.x = pointerX;
-  pointerRef.current.y = pointerY;
+  const uniformsRef = useRef({
+    x: pointerX,
+    y: pointerY,
+    preset: PRESET_INDEX[preset],
+    warp,
+  });
+  uniformsRef.current.x = pointerX;
+  uniformsRef.current.y = pointerY;
+  uniformsRef.current.preset = PRESET_INDEX[preset];
+  uniformsRef.current.warp = warp;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -43,13 +65,18 @@ export function CausticBackdrop({ pointerX, pointerY }: CausticBackdropProps) {
     const uRes = quad.gl.getUniformLocation(quad.program, 'uRes');
     const uTime = quad.gl.getUniformLocation(quad.program, 'uTime');
     const uMouse = quad.gl.getUniformLocation(quad.program, 'uMouse');
+    const uPreset = quad.gl.getUniformLocation(quad.program, 'uPreset');
+    const uWarp = quad.gl.getUniformLocation(quad.program, 'uWarp');
 
     let rafId = 0;
     const render = (now: number): void => {
+      const u = uniformsRef.current;
       quad.gl.useProgram(quad.program);
       quad.gl.uniform2f(uRes, dims.width, dims.height);
       quad.gl.uniform1f(uTime, now * 0.001);
-      quad.gl.uniform2f(uMouse, pointerRef.current.x, pointerRef.current.y);
+      quad.gl.uniform2f(uMouse, u.x, u.y);
+      quad.gl.uniform1f(uPreset, u.preset);
+      quad.gl.uniform1f(uWarp, u.warp);
       quad.draw();
       if (isInView) {
         rafId = window.requestAnimationFrame(render);

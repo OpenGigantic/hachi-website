@@ -1,8 +1,61 @@
 .shell {
+  position: relative;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-canvas);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(32, 30, 37, 0.85) 0%, rgba(22, 21, 26, 0.96) 100%);
   overflow: hidden;
+}
+
+.shell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-brand), transparent);
+  animation: terminalBeam 4.6s var(--ease-hachi) infinite;
+  pointer-events: none;
+}
+
+@keyframes terminalBeam {
+  0% {
+    left: -40%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+.tickTopLeft,
+.tickBottomRight {
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tickTopLeft {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--color-brand);
+  border-left: 2px solid var(--color-brand);
+}
+
+.tickBottomRight {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--color-brand);
+  border-right: 2px solid var(--color-brand);
 }
 
 .bar {
@@ -49,7 +102,7 @@
 
 .leashCard {
   border: 1px solid var(--color-brand-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background-color: var(--color-surface);
   padding: var(--space-4);
   font-family: var(--font-body);
@@ -69,7 +122,7 @@
 .leashCmd {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  background-color: var(--color-canvas);
+  background-color: var(--color-void);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);
@@ -96,7 +149,7 @@
 
 .footer {
   padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line);
+  border-top: 1px dashed var(--color-line);
   display: flex;
   align-items: center;
   gap: var(--space-3);

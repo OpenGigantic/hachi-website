@@ -4,14 +4,22 @@ import { Button } from '../../../components/ui/Button';
 import { type HachiStatus, StatusPill } from '../../../components/ui/StatusPill';
 import styles from './HeroTerminal.module.css';
 
-type DecisionState = 'pending' | 'allowed' | 'denied';
+export type DecisionState = 'pending' | 'allowed' | 'denied';
 
 export interface HeroTerminalProps {
   initialDecision?: DecisionState;
+  onDecisionChange?: (decision: DecisionState) => void;
 }
 
-export function HeroTerminal({ initialDecision = 'pending' }: HeroTerminalProps) {
+export function HeroTerminal({ initialDecision = 'pending', onDecisionChange }: HeroTerminalProps) {
   const [decision, setDecision] = useState<DecisionState>(initialDecision);
+
+  const updateDecision = (next: DecisionState): void => {
+    setDecision(next);
+    if (onDecisionChange) {
+      onDecisionChange(next);
+    }
+  };
 
   const status: HachiStatus =
     decision === 'allowed' ? 'done' : decision === 'denied' ? 'blocked' : 'working';
@@ -20,6 +28,9 @@ export function HeroTerminal({ initialDecision = 'pending' }: HeroTerminalProps)
 
   return (
     <div className={styles.shell} aria-label="Interactive Hachi session preview">
+      <span className={styles.tickTopLeft} aria-hidden="true" />
+      <span className={styles.tickBottomRight} aria-hidden="true" />
+
       <div className={styles.bar}>
         <span>hachi run · guided tier</span>
         <StatusPill status={status} />
@@ -53,10 +64,10 @@ export function HeroTerminal({ initialDecision = 'pending' }: HeroTerminalProps)
           </div>
           <div className={styles.leashActions}>
             <div className={styles.btnGroup}>
-              <Button variant="outlineBrand" size="sm" onClick={() => setDecision('allowed')}>
+              <Button variant="outlineBrand" size="sm" onClick={() => updateDecision('allowed')}>
                 Allow once
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setDecision('denied')}>
+              <Button variant="secondary" size="sm" onClick={() => updateDecision('denied')}>
                 Deny
               </Button>
             </div>
@@ -84,7 +95,7 @@ export function HeroTerminal({ initialDecision = 'pending' }: HeroTerminalProps)
             <div className={styles.fill} style={{ width: `${meterPct}%` }} />
           </div>
           {decision !== 'pending' ? (
-            <Button variant="ghost" size="sm" onClick={() => setDecision('pending')}>
+            <Button variant="ghost" size="sm" onClick={() => updateDecision('pending')}>
               Reset
             </Button>
           ) : null}
