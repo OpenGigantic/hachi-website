@@ -1,6 +1,6 @@
 .runway {
   position: relative;
-  height: 440vh;
+  height: 460vh;
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -25,7 +25,11 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, transparent 25%, rgba(5, 5, 7, 0.78) 100%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 24%,
+    color-mix(in srgb, var(--color-void) 78%, transparent) 100%
+  );
 }
 
 .overlay {
@@ -34,9 +38,12 @@
   height: 100%;
   display: flex;
   align-items: center;
+  pointer-events: none;
 }
 
 .card {
+  position: relative;
+  pointer-events: auto;
   max-width: 28rem;
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-lg);
@@ -46,6 +53,32 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  box-shadow: var(--shadow-overlay);
+}
+
+.card::before,
+.card::after {
+  content: "";
+  position: absolute;
+  width: var(--space-4);
+  height: var(--space-4);
+  pointer-events: none;
+}
+
+.card::before {
+  top: calc(-1 * var(--space-1));
+  left: calc(-1 * var(--space-1));
+  border-top: 2px solid var(--color-brand);
+  border-left: 2px solid var(--color-brand);
+  border-top-left-radius: var(--radius-sm);
+}
+
+.card::after {
+  right: calc(-1 * var(--space-1));
+  bottom: calc(-1 * var(--space-1));
+  border-right: 2px solid var(--color-brand);
+  border-bottom: 2px solid var(--color-brand);
+  border-bottom-right-radius: var(--radius-sm);
 }
 
 .kicker {
@@ -55,7 +88,9 @@
 }
 
 .title {
+  font-family: var(--font-display);
   font-size: var(--text-2xl);
+  color: var(--color-ink);
   line-height: 1.15;
 }
 
@@ -70,6 +105,34 @@
   color: var(--color-trust);
 }
 
+.control {
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.controlLabel {
+  flex-shrink: 0;
+}
+
+.slider {
+  flex: 1;
+  accent-color: var(--color-brand);
+  cursor: pointer;
+}
+
+.controlValue {
+  min-width: 2.5rem;
+  text-align: right;
+  color: var(--color-ink-soft);
+}
+
 .rail {
   position: absolute;
   right: var(--space-5);
@@ -82,12 +145,21 @@
 }
 
 .dot {
-  width: 0.625rem;
-  height: 0.625rem;
+  width: 0.75rem;
+  height: 0.75rem;
   border-radius: var(--radius-pill);
   border: 1px solid var(--color-line-strong);
   background-color: var(--color-canvas);
   padding: 0;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-hachi), border-color var(--dur-fast)
+    var(--ease-hachi), transform var(--dur-fast) var(--ease-hachi);
+}
+
+.dot:hover,
+.dot:focus-visible {
+  border-color: var(--color-brand-hover);
+  transform: scale(1.15);
 }
 
 .dotActive {
@@ -112,7 +184,7 @@
 
 .barWrap {
   width: 10rem;
-  height: 0.25rem;
+  height: var(--space-1);
   border-radius: var(--radius-pill);
   background-color: var(--color-line);
   overflow: hidden;
@@ -132,10 +204,10 @@
     position: relative;
     top: 0;
     height: auto;
+    min-height: 28rem;
     padding-block: var(--space-12);
   }
 
-  .rail,
   .hud {
     display: none;
   }
