@@ -136,10 +136,7 @@ export function HomePage() {
               <div className={`${styles.proofTag} ${styles.mono}`}>{metric.tag}</div>
               <div className={`${styles.proofNum} ${styles.luminous}`}>{metric.value}</div>
               <div className={styles.proofBarTrack} aria-hidden="true">
-                <div
-                  className={styles.proofBarFill}
-                  style={{ width: metric.fillPct, backgroundColor: metric.barColor }}
-                />
+                <div style={{ width: metric.fillPct, backgroundColor: metric.barColor }} />
               </div>
               <div className={styles.proofLabel}>{metric.label}</div>
             </div>

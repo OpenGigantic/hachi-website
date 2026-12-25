@@ -74,13 +74,10 @@
 .heroLead,
 .coreLead {
   color: var(--color-ink-soft);
+  font-size: var(--text-base);
   line-height: 1.55;
   margin-bottom: var(--space-6);
   max-width: 50ch;
-}
-
-.heroLead {
-  font-size: var(--text-lg);
 }
 
 .heroActions {
@@ -119,11 +116,10 @@
 .proofCell {
   position: relative;
   padding: var(--space-8) var(--space-6);
-  border-right: 1px solid var(--color-line);
 }
 
-.proofCell:last-child {
-  border-right: 0;
+.proofCell:not(:last-child) {
+  border-right: 1px solid var(--color-line);
 }
 
 .proofCell::before,
@@ -137,7 +133,6 @@
   color: var(--color-line-strong);
 }
 
-.proofTag,
 .kicker {
   letter-spacing: 0.02em;
   margin-bottom: var(--space-3);
