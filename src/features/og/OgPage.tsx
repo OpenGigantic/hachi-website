@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { SdfCoreCanvas } from '../../components/motion/SdfCoreCanvas';
 import { Button } from '../../components/ui/Button';
 import styles from './OgPage.module.css';
-import { SdfCoreCanvas } from '../../components/motion/SdfCoreCanvas';
 
 interface SampleQuery {
   readonly id: string;
@@ -184,6 +184,17 @@ export function OgPage() {
                 <span className={styles.savingsBadge}>{BENCHMARK_SAVINGS_PCT} fewer tokens</span>
               </div>
 
+              <div className={styles.calloutGrid}>
+                <div className={styles.calloutTile}>
+                  <span className={styles.calloutNumber}>{BENCHMARK_SAVINGS_PCT}</span>
+                  <span className={styles.calloutLabel}>published reduction</span>
+                </div>
+                <div className={styles.calloutTile}>
+                  <span className={styles.calloutNumber}>{BENCHMARK_ROUTED_TOKENS} tk</span>
+                  <span className={styles.calloutLabel}>routed vs 16,000 tk</span>
+                </div>
+              </div>
+
               <div className={styles.barGroup}>
                 <div className={styles.barMeta}>
                   <span className={styles.barLabel}>Full prompt baseline</span>
@@ -196,8 +207,8 @@ export function OgPage() {
 
               <div className={styles.barGroup}>
                 <div className={styles.barMeta}>
-                  <span className={styles.barLabel}>Routed .og benchmark</span>
-                  <span className={styles.barValue}>{BENCHMARK_ROUTED_TOKENS} tk</span>
+                  <span className={styles.barLabel}>Selected routed query</span>
+                  <span className={styles.barValue}>{activeQuery.routedTokens} tk</span>
                 </div>
                 <div className={styles.barTrack}>
                   <div

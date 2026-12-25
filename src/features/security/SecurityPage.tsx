@@ -3,14 +3,16 @@ import styles from './SecurityPage.module.css';
 import { IsometricStackCanvas } from './components/IsometricStackCanvas';
 
 interface SecurityControlRow {
-  control: string;
-  mechanism: string;
-  guarantee: string;
-  status: HachiStatus;
+  readonly code: string;
+  readonly control: string;
+  readonly mechanism: string;
+  readonly guarantee: string;
+  readonly status: HachiStatus;
 }
 
 const SECURITY_CONTROLS: readonly SecurityControlRow[] = [
   {
+    code: '01',
     control: 'Gateway auth',
     mechanism: 'Constant-time bearer token check bound to 127.0.0.1 by default.',
     guarantee:
@@ -18,24 +20,28 @@ const SECURITY_CONTROLS: readonly SecurityControlRow[] = [
     status: 'on watch',
   },
   {
+    code: '02',
     control: 'Safe default',
     mechanism: 'Falls back to sandbox mode if device-permissions.og is missing or malformed.',
     guarantee: 'Broken or absent permission files tighten access instead of opening host tools.',
     status: 'on watch',
   },
   {
+    code: '03',
     control: 'Credentials',
     mechanism: 'Stored in the OS keyring and resolved only when a tool call requires them.',
     guarantee: 'Secrets stay out of startup prompts, environment leaks, and model context.',
     status: 'done',
   },
   {
+    code: '04',
     control: 'Memory writes',
     mechanism: 'Agent-proposed facts enter a quarantine queue before joining active memory.',
     guarantee: 'Untrusted inputs cannot rewrite long-term memory without your approval.',
     status: 'on watch',
   },
   {
+    code: '05',
     control: 'CI gates',
     mechanism: 'Automated security-audit, pip-audit, and secret scan run on every pull request.',
     guarantee: 'Known vulnerabilities, leaked tokens, and layer violations fail before merge.',
@@ -47,7 +53,10 @@ export function SecurityPage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <p className={styles.eyebrow}>Security architecture</p>
+        <div className={styles.eyebrow}>
+          <span className={styles.eyebrowDot} aria-hidden="true" />
+          <span>Security architecture</span>
+        </div>
         <h1 className={styles.headline}>Guardrails enforced in code, never left to the prompt.</h1>
         <p className={styles.lead}>
           Hachi separates untrusted inputs, engine execution, service boundaries, and credentials
@@ -100,7 +109,10 @@ export function SecurityPage() {
               <tbody>
                 {SECURITY_CONTROLS.map((row) => (
                   <tr key={row.control}>
-                    <td className={styles.controlCell}>{row.control}</td>
+                    <td className={styles.controlCell}>
+                      <span className={styles.controlBadge}>{row.code}</span>
+                      <span className={styles.controlName}>{row.control}</span>
+                    </td>
                     <td>{row.mechanism}</td>
                     <td className={styles.mutedCell}>{row.guarantee}</td>
                     <td className={styles.statusCell}>

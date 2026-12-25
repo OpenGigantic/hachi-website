@@ -3,11 +3,13 @@ import { Button } from '../../components/ui/Button';
 import { type HachiStatus, StatusPill } from '../../components/ui/StatusPill';
 import { TelemetryCard } from '../../components/ui/TelemetryCard';
 import styles from './TeamsPage.module.css';
+import { WorkflowVisual, type WorkflowVisualId } from './TeamsVisuals';
 
 type PermissionTier = 'sandbox' | 'guided' | 'unrestricted';
 
 interface WorkflowCard {
-  readonly id: string;
+  readonly id: WorkflowVisualId;
+  readonly span: 'wide' | 'narrow';
   readonly tag: string;
   readonly title: string;
   readonly status: HachiStatus;
@@ -15,14 +17,10 @@ interface WorkflowCard {
   readonly boundary: string;
 }
 
-interface TierSpec {
-  readonly summary: string;
-  readonly behavior: string;
-}
-
 const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   {
     id: 'google-workspace',
+    span: 'wide',
     tag: 'Workspace triage',
     title: 'Gmail, Calendar, and Drive triage',
     status: 'on watch',
@@ -31,6 +29,7 @@ const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   },
   {
     id: 'notes',
+    span: 'narrow',
     tag: 'Notes and schedules',
     title: 'Notion and local notes',
     status: 'working',
@@ -39,6 +38,7 @@ const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   },
   {
     id: 'channels',
+    span: 'narrow',
     tag: 'Channel watch',
     title: 'Telegram, Slack, Discord, and WhatsApp watch',
     status: 'on watch',
@@ -47,6 +47,7 @@ const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   },
   {
     id: 'reports',
+    span: 'wide',
     tag: 'Web and reports',
     title: 'Browser and report drafting',
     status: 'done',
@@ -55,33 +56,33 @@ const WORKFLOW_CARDS: readonly WorkflowCard[] = [
   },
 ];
 
-const TIER_SPECS: Record<PermissionTier, TierSpec> = {
-  sandbox: {
-    summary:
-      'Default tier. Reads workspace files and prepares drafts while blocking shell commands and external writes until approved.',
-    behavior:
-      'Every write outside the workspace, external send, and shell command pauses for your yes or no. Unfamiliar tool calls and untrusted inputs enter the quarantine queue before execution.',
-  },
-  guided: {
-    summary:
-      'Balanced tier for daily operations. Pre-approved workspace tools run automatically while irreversible or external actions ask first.',
-    behavior:
-      'Routine workspace edits run unattended; file deletes, setting changes, and outbound sends ask first. Higher-impact requests and unverified external triggers pause in the quarantine queue.',
-  },
-  unrestricted: {
-    summary:
-      'Full local execution for trusted solo machines. Runs enabled tools without per-action prompts while keeping spend caps and audit logs active.',
-    behavior:
-      'Enabled tools run without approval prompts; daily budget limits still refuse over-cap calls. Policy blocks are bypassed for approved tools, while refused budget calls remain in the audit log.',
-  },
-};
+const TIER_SPECS: Record<PermissionTier, { readonly summary: string; readonly behavior: string }> =
+  {
+    sandbox: {
+      summary:
+        'Default tier. Reads workspace files and prepares drafts while blocking shell commands and external writes until approved.',
+      behavior:
+        'Every write outside the workspace, external send, and shell command pauses for your yes or no. Unfamiliar tool calls and untrusted inputs enter the quarantine queue before execution.',
+    },
+    guided: {
+      summary:
+        'Balanced tier for daily operations. Pre-approved workspace tools run automatically while irreversible or external actions ask first.',
+      behavior:
+        'Routine workspace edits run unattended; file deletes, setting changes, and outbound sends ask first. Higher-impact requests and unverified external triggers pause in the quarantine queue.',
+    },
+    unrestricted: {
+      summary:
+        'Full local execution for trusted solo machines. Runs enabled tools without per-action prompts while keeping spend caps and audit logs active.',
+      behavior:
+        'Enabled tools run without approval prompts; daily budget limits still refuse over-cap calls. Policy blocks are bypassed for approved tools, while refused budget calls remain in the audit log.',
+    },
+  };
 
 const TIER_ORDER: readonly PermissionTier[] = ['sandbox', 'guided', 'unrestricted'];
 
 export function TeamsPage() {
   const [dailyBudget, setDailyBudget] = useState<number>(2.5);
   const [tier, setTier] = useState<PermissionTier>('sandbox');
-
   const activeTier = TIER_SPECS[tier];
   const formattedDaily = `$${dailyBudget.toFixed(2)}`;
   const formattedMonthly = `$${(dailyBudget * 30).toFixed(2)}`;
@@ -90,10 +91,7 @@ export function TeamsPage() {
       title: 'Worst-case pre-call cost refusal',
       text: `Before sending a request to a model, Hachi calculates the worst-case token cost and refuses the call if it would cross ${formattedDaily} today. Your 30-day spend cannot exceed ${formattedMonthly}.`,
     },
-    {
-      title: 'Permission and quarantine queue',
-      text: activeTier.behavior,
-    },
+    { title: 'Permission and quarantine queue', text: activeTier.behavior },
     {
       title: 'OS keyring secrets',
       text: "API keys and connector tokens stay in your machine's OS keyring, resolved only when a tool runs and kept out of plain-text prompts.",
@@ -120,7 +118,6 @@ export function TeamsPage() {
           </p>
         </div>
       </section>
-
       <section className={styles.section} aria-labelledby="everyday-workflows-heading">
         <div className="container">
           <div className={styles.sectionHead}>
@@ -132,7 +129,6 @@ export function TeamsPage() {
               final sign-off on every message or change that matters.
             </p>
           </div>
-
           <div className={styles.workflowGrid}>
             {WORKFLOW_CARDS.map((card, idx) => (
               <TelemetryCard
@@ -140,7 +136,9 @@ export function TeamsPage() {
                 index={String(idx + 1).padStart(2, '0')}
                 tag={card.tag}
                 title={card.title}
+                className={card.span === 'wide' ? styles.bentoWide : styles.bentoNarrow}
                 headerRight={<StatusPill status={card.status} />}
+                visual={<WorkflowVisual id={card.id} />}
                 footer={card.boundary}
                 isFeatured={idx === 0}
               >
@@ -150,7 +148,6 @@ export function TeamsPage() {
           </div>
         </div>
       </section>
-
       <section className={styles.section} aria-labelledby="spend-planner-heading">
         <div className="container">
           <div className={styles.sectionHead}>
@@ -162,14 +159,13 @@ export function TeamsPage() {
               in code before a model call or tool action runs.
             </p>
           </div>
-
           <div className={styles.plannerFrame}>
             <div className={styles.plannerHeader}>
               <span className={styles.plannerBadge}>
                 <span className={styles.eyebrowDot} aria-hidden="true" />
                 Governance simulator · live local policy
               </span>
-              <span>
+              <span className={styles.plannerMeta}>
                 {formattedDaily}/day · {tier}
               </span>
             </div>
@@ -180,7 +176,10 @@ export function TeamsPage() {
                     <label htmlFor="daily-budget-slider" className={styles.label}>
                       Daily budget limit
                     </label>
-                    <span className={styles.budgetValue}>{formattedDaily} / day</span>
+                    <span className={styles.budgetValue}>
+                      {formattedDaily}
+                      <span className={styles.budgetUnit}> / day</span>
+                    </span>
                   </div>
                   <input
                     id="daily-budget-slider"
@@ -198,7 +197,6 @@ export function TeamsPage() {
                     <span>$10.00</span>
                   </div>
                 </div>
-
                 <div className={styles.controlGroup}>
                   <span className={styles.label}>Permission tier</span>
                   <fieldset className={styles.tierButtons} aria-label="Permission tier">
@@ -217,7 +215,6 @@ export function TeamsPage() {
                   <p className={styles.tierSummary}>{activeTier.summary}</p>
                 </div>
               </div>
-
               <div className={styles.outcomePanel}>
                 <h3 className={styles.outcomeHeading}>
                   Active behavior at {formattedDaily}/day in {tier} mode
@@ -233,7 +230,6 @@ export function TeamsPage() {
               </div>
             </div>
           </div>
-
           <aside className={styles.scopeNote} aria-label="Deployment scope">
             <h3 className={styles.scopeTitle}>Local, single-tenant by design</h3>
             <p className={styles.bodyCopy}>
