@@ -1,0 +1,142 @@
+.card {
+  position: relative;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(32, 30, 37, 0.72) 0%, rgba(22, 21, 26, 0.96) 100%);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+  transition: border-color var(--dur-mid) var(--ease-hachi), transform var(--dur-mid)
+    var(--ease-hachi);
+}
+
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    260px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(226, 90, 68, 0.13),
+    transparent 65%
+  );
+  transition: opacity var(--dur-mid) var(--ease-hachi);
+}
+
+.card:hover {
+  border-color: var(--color-line-strong);
+  transform: translateY(-2px);
+}
+
+.card:hover::after {
+  opacity: 1;
+}
+
+.featured::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -38%;
+  width: 38%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-brand), transparent);
+  animation: scanBeam 5.2s var(--ease-hachi) infinite;
+  pointer-events: none;
+}
+
+@keyframes scanBeam {
+  0% {
+    left: -38%;
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+.tickTopLeft,
+.tickBottomRight {
+  position: absolute;
+  width: 0.625rem;
+  height: 0.625rem;
+  pointer-events: none;
+  transition: border-color var(--dur-mid) var(--ease-hachi);
+}
+
+.tickTopLeft {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--color-line-strong);
+  border-left: 2px solid var(--color-line-strong);
+  border-top-left-radius: var(--radius-sm);
+}
+
+.tickBottomRight {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--color-line-strong);
+  border-right: 2px solid var(--color-line-strong);
+  border-bottom-right-radius: var(--radius-sm);
+}
+
+.card:hover .tickTopLeft,
+.card:hover .tickBottomRight,
+.featured .tickTopLeft,
+.featured .tickBottomRight {
+  border-color: var(--color-brand);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px dashed var(--color-line);
+}
+
+.codeMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-brand);
+}
+
+.indexTag {
+  color: var(--color-muted);
+}
+
+.title {
+  font-size: var(--text-lg);
+  line-height: 1.25;
+}
+
+.body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  flex: 1;
+}
+
+.footer {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-trust);
+}

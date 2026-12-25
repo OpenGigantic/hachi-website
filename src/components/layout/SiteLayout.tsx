@@ -66,11 +66,18 @@ export function SiteLayout() {
       </main>
 
       <footer className={styles.footer}>
+        <div className={styles.footerGridBg} aria-hidden="true" />
+        <div className={styles.footerWatermark} aria-hidden="true">
+          hachi
+        </div>
         <div className={`container ${styles.footerGrid}`}>
           <div className={styles.footerMeta}>
             <div className={styles.brand}>
               <HachiMark size={26} />
               <span className={styles.wordmark}>hachi</span>
+            </div>
+            <div className={styles.footerTelemetry}>
+              localhost engine · Apache-2.0 · you hold the leash
             </div>
             <p className={styles.footerCopy}>
               Hachi by Open Gigantic. Open-source local-first autonomous agent engine under

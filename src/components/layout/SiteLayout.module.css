@@ -80,13 +80,48 @@
   background-color: var(--color-brand-hover);
 }
 
+/* Atmospheric monumental obsidian footer background */
 .footer {
+  position: relative;
   border-top: 1px solid var(--color-line);
-  background-color: var(--color-void);
-  padding-block: var(--space-12);
+  background: radial-gradient(640px circle at 78% 20%, rgba(226, 90, 68, 0.14), transparent 62%),
+    radial-gradient(520px circle at 18% 85%, rgba(140, 169, 216, 0.09), transparent 65%),
+    linear-gradient(180deg, #0b0a0f 0%, #050507 100%);
+  padding-top: var(--space-16);
+  padding-bottom: var(--space-12);
+  overflow: hidden;
+}
+
+.footerGridBg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(to right, rgba(70, 66, 80, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(70, 66, 80, 0.14) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.7) 0%, transparent 90%);
+}
+
+.footerWatermark {
+  position: absolute;
+  left: 50%;
+  bottom: -0.22em;
+  transform: translateX(-50%);
+  font-family: var(--font-display);
+  font-size: clamp(7.5rem, 22vw, 17rem);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 0.85;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(251, 247, 239, 0.07);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
 }
 
 .footerGrid {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
   gap: var(--space-8);
@@ -99,10 +134,24 @@
   gap: var(--space-4);
 }
 
+.footerTelemetry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+  background-color: var(--color-glass);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-trust);
+}
+
 .footerCopy {
-  color: var(--color-muted);
+  color: var(--color-ink-soft);
   font-size: var(--text-sm);
-  max-width: 50ch;
+  max-width: 52ch;
 }
 
 .footerLinks {
@@ -110,7 +159,7 @@
   flex-wrap: wrap;
   gap: var(--space-5);
   font-size: var(--text-sm);
-  color: var(--color-ink-soft);
+  color: var(--color-muted);
 }
 
 .footerLinks a:hover {
@@ -134,7 +183,7 @@
 
 .poseBtn {
   border: 1px solid var(--color-line);
-  background-color: var(--color-canvas);
+  background-color: var(--color-glass);
   color: var(--color-muted);
   border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-2);
