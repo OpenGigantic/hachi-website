@@ -207,6 +207,18 @@
   color: var(--color-ink);
 }
 
+.perfLabel {
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+:global(html[data-perf="low"]) .header {
+  backdrop-filter: none;
+  background-color: rgba(5, 5, 7, 0.96);
+}
+
 @media (max-width: 900px) {
   .links,
   .endorsement {

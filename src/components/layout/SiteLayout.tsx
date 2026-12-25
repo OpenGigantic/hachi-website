@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import type { PerformanceTier } from '../../lib/perf/performanceTier';
+import { usePerformanceBudget } from '../../lib/perf/usePerformanceBudget';
 import { HachiMark } from '../brand/HachiMark';
 import { AsciiMascotCanvas, type MascotPose } from '../ui/AsciiMascotCanvas';
 import { AmbientBackground } from './AmbientBackground';
@@ -20,8 +22,15 @@ const POSE_CAPTIONS: Record<MascotPose, string> = {
   resting: 'Task complete. Hachi is resting',
 };
 
+const TIER_LABELS: Record<PerformanceTier, string> = {
+  high: 'High',
+  medium: 'Balanced',
+  low: 'Eco',
+};
+
 export function SiteLayout() {
   const [pose, setPose] = useState<MascotPose>('watch');
+  const { budget, setTier } = usePerformanceBudget();
 
   return (
     <div className={styles.siteShell}>
@@ -98,6 +107,21 @@ export function SiteLayout() {
                 PyPI
               </a>
             </div>
+
+            <fieldset className={styles.poseRow} aria-label="Graphics performance mode">
+              <span className={styles.perfLabel}>Graphics:</span>
+              {(['high', 'medium', 'low'] as const).map((tierOption) => (
+                <button
+                  key={tierOption}
+                  type="button"
+                  aria-pressed={budget.tier === tierOption}
+                  className={`${styles.poseBtn} ${budget.tier === tierOption ? styles.poseBtnActive : ''}`}
+                  onClick={() => setTier(tierOption)}
+                >
+                  {TIER_LABELS[tierOption]}
+                </button>
+              ))}
+            </fieldset>
           </div>
 
           <div className={styles.mascotCol}>
