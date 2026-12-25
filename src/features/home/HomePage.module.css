@@ -1,30 +1,59 @@
-.hero {
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.mutedText,
+.proofLabel {
+  color: var(--color-muted);
+}
+
+.luminous {
+  letter-spacing: -0.04em;
+  background: linear-gradient(180deg, #fbf7ef 20%, #c8c1b4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero,
+.section {
   position: relative;
-  padding-block: var(--space-16);
+  padding-block: var(--space-24);
   border-bottom: 1px solid var(--color-line);
   overflow: hidden;
 }
 
-.heroGrid {
+.section:last-of-type {
+  border-bottom: 0;
+}
+
+.heroGrid,
+.splitGrid {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: var(--space-10);
   align-items: center;
+  gap: var(--space-10);
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+}
+
+.metaPill,
+.shaderPill,
+.linkBtn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-line);
+  box-shadow: inset 0 1px 0 var(--color-bevel);
+  background-color: var(--color-glass);
+  color: var(--color-muted);
 }
 
 .metaPill {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-line);
-  background-color: var(--color-glass);
-  font-size: var(--text-sm);
-  color: var(--color-muted);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-6);
 }
 
 .metaDot {
@@ -32,65 +61,54 @@
   height: 0.4375rem;
   border-radius: var(--radius-pill);
   background-color: var(--color-brand);
+  box-shadow: 0 0 10px rgba(226, 90, 68, 0.65);
 }
 
 .heroTitle {
   font-size: var(--text-hero);
-  line-height: 1.06;
-  margin-bottom: var(--space-5);
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  margin-bottom: var(--space-6);
+}
+
+.heroLead,
+.coreLead {
+  color: var(--color-ink-soft);
+  line-height: 1.55;
+  margin-bottom: var(--space-6);
+  max-width: 50ch;
 }
 
 .heroLead {
-  color: var(--color-ink-soft);
   font-size: var(--text-lg);
-  max-width: 50ch;
-  margin-bottom: var(--space-6);
 }
 
 .heroActions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.shaderRow {
-  margin-top: var(--space-5);
-  display: flex;
   align-items: center;
   gap: var(--space-2);
-  flex-wrap: wrap;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-muted);
+  margin-top: var(--space-5);
 }
 
 .shaderPill {
-  border: 1px solid var(--color-line);
-  background-color: var(--color-glass);
-  color: var(--color-muted);
   border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  transition: border-color var(--dur-fast) var(--ease-hachi), color var(--dur-fast)
-    var(--ease-hachi);
 }
 
-.shaderPill:hover {
+.shaderPill:hover,
+.shaderPillActive {
   color: var(--color-ink);
 }
 
 .shaderPillActive {
   border-color: var(--color-brand);
-  color: var(--color-ink);
   background-color: var(--color-brand-dim);
 }
 
-/* Precision crosshair telemetry proof rail */
 .proofStrip {
   border-bottom: 1px solid var(--color-line);
-  background-color: var(--color-void);
+  background: linear-gradient(180deg, rgba(12, 11, 16, 0.92) 0%, var(--color-void) 100%);
 }
 
 .proofGrid {
@@ -100,15 +118,17 @@
 
 .proofCell {
   position: relative;
-  padding: var(--space-6);
-  border-right: 1px dashed var(--color-line);
+  padding: var(--space-8) var(--space-6);
+  border-right: 1px solid var(--color-line);
 }
 
 .proofCell:last-child {
   border-right: 0;
 }
 
-.proofCrosshair {
+.proofCell::before,
+.glassFrame::before {
+  content: "+";
   position: absolute;
   top: var(--space-2);
   right: var(--space-3);
@@ -117,55 +137,52 @@
   color: var(--color-line-strong);
 }
 
-.proofTag {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-trust);
-  margin-bottom: var(--space-1);
+.proofTag,
+.kicker {
+  letter-spacing: 0.02em;
+  margin-bottom: var(--space-3);
+  color: var(--color-brand);
 }
 
 .proofNum {
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
+  font-size: clamp(2rem, 3.2vw, 2.75rem);
   font-weight: 500;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.proofBarTrack {
+  margin-block: var(--space-3);
+  height: 2px;
+  background-color: var(--color-line);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.proofBarTrack > div {
+  height: 100%;
 }
 
 .proofLabel {
-  margin-top: var(--space-1);
   font-size: var(--text-sm);
-  color: var(--color-muted);
+  line-height: 1.5;
 }
 
-/* Engine Core Craft Showcase (01. GPU Raymarched SDF Core) */
-.coreSection {
-  padding-block: var(--space-20);
-  border-bottom: 1px solid var(--color-line);
+.glassFrame {
+  position: relative;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(110% 80% at 50% 0%, rgba(251, 247, 239, 0.05) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(25, 24, 32, 0.84) 0%, rgba(11, 10, 15, 0.96) 100%);
+  box-shadow: inset 0 1px 0 var(--color-bevel);
+  padding: var(--space-10);
 }
 
-.coreGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  gap: var(--space-10);
-  align-items: center;
-}
-
-.coreKicker {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-brand);
-  margin-bottom: var(--space-2);
-}
-
-.coreTitle {
-  font-size: var(--text-3xl);
-  line-height: 1.12;
+.sectionTitle {
+  font-size: var(--text-2xl);
+  line-height: 1.1;
   margin-bottom: var(--space-4);
-}
-
-.coreLead {
-  color: var(--color-muted);
-  font-size: var(--text-base);
-  margin-bottom: var(--space-6);
 }
 
 .surfaceList {
@@ -177,52 +194,22 @@
 
 .surfaceItem {
   border-left: 2px solid var(--color-line-strong);
-  padding-left: var(--space-4);
+  padding: var(--space-2) 0 var(--space-2) var(--space-4);
   font-size: var(--text-ui);
   color: var(--color-ink-soft);
 }
 
+.proofTag,
 .surfaceItem span {
   display: block;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   color: var(--color-trust);
   margin-bottom: var(--space-1);
 }
 
-.ctaSection {
-  padding-block: var(--space-20);
-}
-
-.ctaBox {
-  position: relative;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(32, 30, 37, 0.72) 0%, rgba(22, 21, 26, 0.96) 100%);
-  padding: var(--space-10);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: var(--space-8);
-  align-items: center;
-}
-
-.ctaTitle {
-  font-size: var(--text-2xl);
-  margin-bottom: var(--space-3);
-}
-
-.ctaCopy {
-  color: var(--color-muted);
-  font-size: var(--text-ui);
-}
-
 .linkBtn {
-  display: inline-flex;
-  align-items: center;
   height: 2.5rem;
   padding-inline: var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-line);
   background-color: var(--color-canvas);
   color: var(--color-ink);
   font-size: var(--text-ui);
@@ -247,17 +234,11 @@
 
 @media (max-width: 960px) {
   .heroGrid,
-  .coreGrid,
-  .ctaBox {
+  .splitGrid {
     grid-template-columns: 1fr;
   }
-
   .proofGrid {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  .proofCell:nth-child(2) {
-    border-right: 0;
   }
 }
 
@@ -265,9 +246,8 @@
   .proofGrid {
     grid-template-columns: 1fr;
   }
-
   .proofCell {
     border-right: 0;
-    border-bottom: 1px dashed var(--color-line);
+    border-bottom: 1px solid var(--color-line);
   }
 }

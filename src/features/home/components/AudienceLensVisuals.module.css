@@ -1,0 +1,243 @@
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.rowBetween,
+.syncBar,
+.tierFlow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+.brand {
+  color: var(--color-brand);
+}
+.trust {
+  color: var(--color-trust);
+}
+.success {
+  color: var(--color-success);
+}
+
+.channelChip,
+.decisionBox,
+.diffCard,
+.tierNode,
+.providerPill,
+.actionAllow,
+.actionDeny,
+.capBadge,
+.syncBar,
+.endpointBox {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+}
+
+.channelGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.channelChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: linear-gradient(180deg, rgba(25, 24, 32, 0.9) 0%, rgba(15, 14, 20, 0.95) 100%);
+  box-shadow: inset 0 1px 0 var(--color-bevel);
+  color: var(--color-ink);
+}
+
+.dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  background-color: var(--color-success);
+  box-shadow: 0 0 8px rgba(63, 157, 107, 0.5);
+}
+
+.dotTrust {
+  background-color: var(--color-trust);
+  box-shadow: 0 0 8px rgba(140, 169, 216, 0.5);
+}
+
+.syncBar {
+  padding: var(--space-2) var(--space-3);
+  border-style: dashed;
+  border-color: var(--color-line-strong);
+  background-color: rgba(17, 16, 21, 0.72);
+  color: var(--color-trust);
+}
+
+.decisionBox,
+.diffCard {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3);
+  background-color: rgba(17, 16, 21, 0.88);
+  box-shadow: inset 0 1px 0 var(--color-bevel);
+}
+
+.decisionBox {
+  gap: var(--space-3);
+}
+.diffCard {
+  gap: var(--space-1);
+}
+.decisionPrompt {
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+}
+.decisionActions,
+.providerStack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.actionAllow,
+.capBadge,
+.tierNodeCore {
+  border-color: var(--color-brand-border);
+  background-color: var(--color-brand-dim);
+}
+
+.actionAllow,
+.actionDeny {
+  padding: var(--space-1) var(--space-3);
+}
+.actionAllow {
+  color: var(--color-ink);
+}
+.actionDeny {
+  border-color: var(--color-line-strong);
+  background-color: var(--color-canvas);
+  color: var(--color-muted);
+}
+
+.gaugeTrack,
+.tokenTrack {
+  position: relative;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.gaugeTrack {
+  height: 0.75rem;
+  border: 1px solid var(--color-line);
+  background-color: var(--color-canvas);
+}
+
+.gaugeFill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--color-trust) 0%, var(--color-brand) 100%);
+}
+
+.gaugeCeiling {
+  position: absolute;
+  inset: 0 18% 0 auto;
+  width: 2px;
+  background-color: var(--color-brand);
+}
+
+.capBadge {
+  padding: 2px var(--space-2);
+  color: var(--color-brand);
+}
+
+.diffAdd {
+  padding: 2px var(--space-2);
+  border-radius: 4px;
+  background-color: var(--color-success-dim);
+  color: var(--color-success);
+}
+
+.diffMeta {
+  padding: 2px var(--space-2);
+  color: var(--color-muted);
+}
+.schematicSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.tokenRow {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tokenTrack {
+  height: 0.625rem;
+  background-color: rgba(251, 247, 239, 0.05);
+}
+.tokenBarFull {
+  width: 100%;
+  height: 100%;
+  background-color: rgba(146, 140, 131, 0.45);
+}
+.tokenBarRouted {
+  width: 4.5%;
+  min-width: 0.5rem;
+  height: 100%;
+  background-color: var(--color-brand);
+  box-shadow: 0 0 12px rgba(226, 90, 68, 0.65);
+}
+
+.tierFlow {
+  gap: var(--space-1);
+}
+.tierNode {
+  padding: var(--space-2);
+  border-color: var(--color-line-strong);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.busLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.95fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.providerPill {
+  padding: var(--space-1) var(--space-2);
+  background-color: var(--color-canvas);
+  color: var(--color-ink-soft);
+}
+
+.endpointBox {
+  padding: var(--space-3);
+  border-color: var(--color-brand-border);
+  background: linear-gradient(180deg, rgba(226, 90, 68, 0.14) 0%, rgba(17, 16, 21, 0.92) 100%);
+  color: var(--color-ink);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+@media (max-width: 640px) {
+  .channelGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .busLayout {
+    grid-template-columns: 1fr;
+  }
+}
