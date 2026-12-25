@@ -1,33 +1,10 @@
-const PARTICLE_COUNT = 1800;
+const N = 1800;
 const TAU = Math.PI * 2;
 const GLYPHS: readonly string[] = ['::', '->', '8', '$', '▸'];
-const LAYER_LABELS: readonly string[] = ['Security Guards', 'ExecutionLoop', 'Gateway', 'Edges'];
-const TONE_CSS: readonly string[] = [
-  'rgba(215, 209, 198, 0.56)',
-  'rgba(226, 90, 68, 0.88)',
-  'rgba(140, 169, 216, 0.72)',
-];
-
-interface StageGeom {
-  readonly cx: number;
-  readonly cy: number;
-  readonly w: number;
-  readonly h: number;
-  readonly sec: number;
-  readonly half: number;
-  readonly gap: number;
-  readonly cosY: number;
-  readonly sinY: number;
-  readonly rootY: number;
-  readonly candY: number;
-  readonly spread: number;
-  readonly scx: number;
-  readonly wallX: number;
-  readonly wallH: number;
-  readonly rOut: number;
-  readonly rIn: number;
-  readonly rx: number;
-}
+const LAYERS: readonly string[] = ['Security Guards', 'ExecutionLoop', 'Gateway', 'Edges'];
+const TONES: readonly string[] = ['#d7d1c694', '#e25a44e6', '#8ca9d8bd'];
+const { sin, cos, min, max, sqrt, exp, floor, abs, PI } = Math;
+type Geom = readonly [number, number, number, number, number, number];
 
 export interface SwarmFrame {
   readonly ctx: CanvasRenderingContext2D;
@@ -41,354 +18,232 @@ export interface SwarmFrame {
   readonly staticSnap: boolean;
 }
 
-export function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
+export const clamp01 = (v: number): number => max(0, min(1, v));
+export const chapterIndexFromProgress = (p: number): number =>
+  p < 0.2 ? 0 : p < 0.42 ? 1 : p < 0.64 ? 2 : p < 0.84 ? 3 : 4;
+const sm = (t: number): number => t * t * (3 - 2 * t);
+const step = (a: number, b: number, x: number): number => sm(clamp01((x - a) / (b - a)));
+const seed = (i: number, s: number): number => abs((sin(i * 12.9898 + s * 78.233) * 43758.5) % 1);
+const iso = (g: Geom, x: number, z: number, y: number, yaw: number): [number, number] => [
+  g[0] + x * cos(yaw) - z * sin(yaw),
+  g[1] + (x * sin(yaw) + z * cos(yaw)) * 0.44 - y,
+];
 
-export function smoothstep(a: number, b: number, x: number): number {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-}
-
-export function chapterIndexFromProgress(p: number): number {
-  if (p < 0.2) return 0;
-  if (p < 0.42) return 1;
-  if (p < 0.64) return 2;
-  if (p < 0.84) return 3;
-  return 4;
-}
-
-function hashSeed(index: number, salt: number): number {
-  const v = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-}
-
-function iso(g: StageGeom, x: number, z: number, y: number): [number, number] {
-  return [g.cx + (x * g.cosY - z * g.sinY), g.cy + (x * g.sinY + z * g.cosY) * 0.44 - y];
-}
-
-function makeGeom(w: number, h: number, sec: number): StageGeom {
-  const cx = w * (w < 760 ? 0.5 : 0.66);
-  const cy = h * 0.5;
-  const sc = Math.min(w, h);
-  const yaw = 0.72 + Math.sin(sec * 0.32) * 0.08;
-  const scx = cx - Math.min(w * 0.04, 34);
-  return {
-    cx,
-    cy,
-    w,
-    h,
-    sec,
-    half: Math.min(w * 0.14, 122),
-    gap: Math.min(h * 0.115, 60),
-    cosY: Math.cos(yaw),
-    sinY: Math.sin(yaw),
-    rootY: cy - sc * 0.22,
-    candY: cy + sc * 0.18,
-    spread: Math.min(w * 0.16, 145),
-    scx,
-    wallX: scx + Math.min(w * 0.17, 154),
-    wallH: Math.min(h * 0.28, 156),
-    rOut: Math.min(sc * 0.24, 138),
-    rIn: Math.min(sc * 0.15, 88),
-    rx: Math.min(w * 0.26, 224),
-  };
-}
-
-function targetFor(
-  ch: number,
-  i: number,
-  s0: number,
-  s1: number,
-  s2: number,
-  g: StageGeom,
-): [number, number, number] {
+function targetFor(ch: number, i: number, s: Float32Array, g: Geom): [number, number, number] {
+  const [cx, cy, w, h, sc, sec] = g;
+  const k = i * 4;
+  const [s0, s1, s2] = [s[k] ?? 0, s[k + 1] ?? 0, s[k + 2] ?? 0];
   if (ch === 0) {
-    if (i < 216) {
-      const a = s0 * TAU + g.sec * 0.22;
-      const r = Math.min(g.w * 0.2, 170) * (0.35 + s1 * 0.65);
-      return [g.cx + Math.cos(a) * r, g.cy + Math.sin(a) * 24 * (0.4 + s2 * 0.6), 1];
-    }
-    const a = s0 * TAU + g.sec * (0.14 + s1 * 0.22);
-    const r = s2 ** 0.56;
-    return [
-      g.cx + Math.cos(a) * Math.min(g.w * 0.34, 290) * r,
-      g.cy + Math.sin(a) * Math.min(g.h * 0.33, 210) * r,
-      s1 > 0.72 ? 2 : 0,
-    ];
+    const core = i < 216;
+    const a = s0 * TAU + sec * (core ? 0.22 : 0.14 + s1 * 0.22);
+    const r = core ? 1 : s2 ** 0.56;
+    const rx = core ? min(w * 0.2, 170) * (0.35 + s1 * 0.65) : min(w * 0.34, 290) * r;
+    const ry = core ? 24 * (0.4 + s2 * 0.6) : min(h * 0.33, 210) * r;
+    return [cx + cos(a) * rx, cy + sin(a) * ry, core ? 1 : s1 > 0.72 ? 2 : 0];
   }
   if (ch === 1) {
-    const plane = i % 4;
-    let lx = (s0 * 2 - 1) * g.half;
-    let lz = (s1 * 2 - 1) * g.half;
-    if (s2 < 0.26) {
-      const e = Math.floor(s2 * 16) % 4;
-      if (e < 2) lx = e === 0 ? -g.half : g.half;
-      else lz = e === 2 ? -g.half : g.half;
-    }
-    const [px, py] = iso(g, lx, lz, plane * g.gap - g.gap * 1.5);
-    return [px, py, plane === 0 ? 1 : plane === 1 ? 2 : 0];
+    const [pl, hf, gp] = [i % 4, min(w * 0.14, 122), min(h * 0.115, 60)];
+    const e = s2 < 0.26 ? floor(s2 * 16) % 4 : -1;
+    const lx = e === 0 ? -hf : e === 1 ? hf : (s0 * 2 - 1) * hf;
+    const lz = e === 2 ? -hf : e === 3 ? hf : (s1 * 2 - 1) * hf;
+    const [px, py] = iso(g, lx, lz, pl * gp - gp * 1.5, 0.72 + sin(sec * 0.32) * 0.08);
+    return [px, py, pl === 0 ? 1 : pl === 1 ? 2 : 0];
   }
   if (ch === 2) {
-    const ratio = i / PARTICLE_COUNT;
-    if (ratio < 0.22) {
-      const a = s0 * TAU + g.sec * 0.4;
-      const r = Math.sqrt(s1) * 34;
-      return [g.cx + Math.cos(a) * r, g.rootY + Math.sin(a) * r, 2];
+    const [rY, cY, q, b] = [cy - sc * 0.22, cy + sc * 0.18, i / N, i % 3];
+    const bx = cx + (b - 1) * min(w * 0.16, 145);
+    if (q < 0.22) {
+      const [a, r] = [s0 * TAU + sec * 0.4, sqrt(s1) * 34];
+      return [cx + cos(a) * r, rY + sin(a) * r, 2];
     }
-    const b = i % 3;
-    const bx = g.cx + (b - 1) * g.spread;
-    if (ratio < 0.4) {
-      const t = (s0 + g.sec * (b === 1 ? 0.28 : 0.12)) % 1;
-      return [
-        g.cx + (bx - g.cx) * t + (b - 1) * 28 * Math.sin(t * Math.PI),
-        g.rootY + (g.candY - g.rootY) * t,
-        b === 1 ? 1 : 0,
-      ];
+    if (q < 0.4) {
+      const t = (s0 + sec * (b === 1 ? 0.28 : 0.12)) % 1;
+      return [cx + (bx - cx) * t + (b - 1) * 28 * sin(t * PI), rY + (cY - rY) * t, b === 1 ? 1 : 0];
     }
-    const a = s0 * TAU + g.sec * (b === 1 ? 0.65 : 0.2);
-    const r = Math.sqrt(s1) * (b === 1 ? 42 : 28);
-    return [bx + Math.cos(a) * r, g.candY + Math.sin(a) * r, b === 1 ? 1 : 0];
+    const [a, r] = [s0 * TAU + sec * (b === 1 ? 0.65 : 0.2), sqrt(s1) * (b === 1 ? 42 : 28)];
+    return [bx + cos(a) * r, cY + sin(a) * r, b === 1 ? 1 : 0];
   }
   if (ch === 3) {
-    const ratio = i / PARTICLE_COUNT;
-    if (ratio < 0.22) return [g.wallX + (s1 - 0.5) * 6, g.cy + (s0 * 2 - 1) * g.wallH, 1];
-    if (ratio < 0.88) {
-      const outer = ratio < 0.58;
-      const a = s0 * TAU + g.sec * (outer ? 0.45 : -0.65);
-      const r = (outer ? g.rOut : g.rIn) + (s1 - 0.5) * 9;
-      return [g.scx + Math.cos(a) * r, g.cy + Math.sin(a) * r, outer ? 1 : 2];
+    const [scx, q] = [cx - min(w * 0.04, 34), i / N];
+    if (q < 0.22) {
+      const wx = scx + min(w * 0.17, 154) + (s1 - 0.5) * 6;
+      return [wx, cy + (s0 * 2 - 1) * min(h * 0.28, 156), 1];
     }
-    const a = s0 * TAU + g.sec * 0.3;
-    const r = Math.sqrt(s1) * 30;
-    return [g.scx + Math.cos(a) * r, g.cy + Math.sin(a) * r, 0];
+    const [out, mid] = [q < 0.58, q < 0.88];
+    const a = s0 * TAU + sec * (out ? 0.45 : mid ? -0.65 : 0.3);
+    const base = out ? min(sc * 0.24, 138) : mid ? min(sc * 0.15, 88) : 0;
+    const r = base > 0 ? base + (s1 - 0.5) * 9 : sqrt(s1) * 30;
+    return [scx + cos(a) * r, cy + sin(a) * r, out ? 1 : mid ? 2 : 0];
   }
-  const u = s0 * TAU + g.sec * 0.52;
-  const braid = Math.sin(u * 2 + s2 * TAU) * 10 + (s1 - 0.5) * 12;
-  return [
-    g.cx + Math.sin(u) * g.rx + Math.cos(u) * braid * 0.4,
-    g.cy + Math.sin(u) * Math.cos(u) * g.rx * 0.95 + braid,
-    i % 3 === 0 ? 1 : i % 7 === 0 ? 2 : 0,
-  ];
+  const [u, rx] = [s0 * TAU + sec * 0.52, min(w * 0.26, 224)];
+  const br = sin(u * 2 + s2 * TAU) * 10 + (s1 - 0.5) * 12;
+  const x = cx + sin(u) * rx + cos(u) * br * 0.4;
+  return [x, cy + sin(u) * cos(u) * rx * 0.95 + br, i % 3 === 0 ? 1 : i % 7 === 0 ? 2 : 0];
 }
 
-function drawBackdrops(
-  ctx: CanvasRenderingContext2D,
-  weights: readonly [number, number, number, number, number],
-  g: StageGeom,
-): void {
-  ctx.save();
-  ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
-  if (weights[0] > 0.02) {
-    ctx.globalAlpha = weights[0];
-    const glow = ctx.createRadialGradient(g.cx, g.cy, 8, g.cx, g.cy, Math.min(g.w * 0.26, 220));
-    glow.addColorStop(0, 'rgba(226, 90, 68, 0.24)');
-    glow.addColorStop(1, 'rgba(226, 90, 68, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, g.w, g.h);
-    ctx.strokeStyle = 'rgba(226, 90, 68, 0.34)';
+function drawBackdrops(ctx: CanvasRenderingContext2D, ws: readonly number[], g: Geom): void {
+  const [cx, cy, w, h, sc, sec] = g;
+  const st = (col: string, lw: number, fn: () => void): void => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
     ctx.beginPath();
-    ctx.moveTo(g.cx - 170, g.cy);
-    ctx.lineTo(g.cx + 170, g.cy);
+    fn();
     ctx.stroke();
-  }
-  if (weights[1] > 0.02) {
-    ctx.globalAlpha = weights[1];
-    for (let idx = 0; idx < 4; idx++) {
-      const y = idx * g.gap - g.gap * 1.5;
-      const pts = [
-        iso(g, -g.half, -g.half, y),
-        iso(g, g.half, -g.half, y),
-        iso(g, g.half, g.half, y),
-        iso(g, -g.half, g.half, y),
-      ];
-      ctx.beginPath();
-      pts.forEach((pt, j) => (j === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(22, 21, 26, 0.45)';
-      ctx.fill();
-      ctx.strokeStyle = idx === 0 ? 'rgba(226, 90, 68, 0.84)' : 'rgba(140, 169, 216, 0.46)';
-      ctx.lineWidth = idx === 0 ? 1.5 : 1;
-      ctx.stroke();
-      const lp = pts[1] ?? [g.cx, g.cy];
-      ctx.fillStyle = 'rgba(215, 209, 198, 0.82)';
-      ctx.fillText(LAYER_LABELS[idx] ?? '', lp[0] + 10, lp[1] + 4);
-    }
-  }
-  if (weights[2] > 0.02) {
-    ctx.globalAlpha = weights[2];
-    for (let idx = 0; idx < 3; idx++) {
-      const bx = g.cx + (idx - 1) * g.spread;
-      ctx.strokeStyle = idx === 1 ? 'rgba(226, 90, 68, 0.65)' : 'rgba(140, 169, 216, 0.24)';
-      ctx.lineWidth = idx === 1 ? 1.5 : 1;
-      ctx.beginPath();
-      ctx.moveTo(g.cx, g.rootY);
-      ctx.quadraticCurveTo(g.cx + (bx - g.cx) * 0.5, g.cy, bx, g.candY);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(63, 157, 107, 0.9)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(g.cx, g.candY, 54, -Math.PI * 0.85, Math.PI * 0.55);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(140, 169, 216, 0.88)';
-    ctx.fillText('::index', g.cx + 42, g.rootY + 4);
-    ctx.fillStyle = 'rgba(226, 90, 68, 0.94)';
-    ctx.fillText('248 tk', g.cx + 62, g.candY + 4);
-  }
-  if (weights[3] > 0.02) {
-    ctx.globalAlpha = weights[3];
-    [g.rOut, g.rIn].forEach((r, idx) => {
-      const s = g.sec * (idx === 0 ? 0.45 : -0.65);
-      ctx.strokeStyle = idx === 0 ? 'rgba(226, 90, 68, 0.8)' : 'rgba(140, 169, 216, 0.52)';
-      ctx.lineWidth = idx === 0 ? 1.8 : 1.1;
-      ctx.beginPath();
-      ctx.arc(g.scx, g.cy, r, s, s + 4.7);
-      ctx.stroke();
+  };
+  const seg = (x0: number, y0: number, x1: number, y1: number, col: string, lw: number): void =>
+    st(col, lw, () => {
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
     });
-    ctx.strokeStyle = 'rgba(226, 90, 68, 0.92)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(g.wallX, g.cy - g.wallH);
-    ctx.lineTo(g.wallX, g.cy + g.wallH);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(226, 90, 68, 0.92)';
-    ctx.fillText('$1.00', g.wallX + 10, g.cy - g.wallH + 14);
-    ctx.fillStyle = 'rgba(140, 169, 216, 0.84)';
-    ctx.fillText('PermissionGate', g.scx - 48, g.cy - g.rOut - 12);
+  const lb = (s: string, x: number, y: number, col: string): void => {
+    ctx.fillStyle = col;
+    ctx.fillText(s, x, y);
+  };
+  ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
+  if ((ws[0] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[0] ?? 0;
+    const gr = ctx.createRadialGradient(cx, cy, 8, cx, cy, min(w * 0.26, 220));
+    gr.addColorStop(0, '#e25a443d');
+    gr.addColorStop(1, '#e25a4400');
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, w, h);
+    seg(cx - 170, cy, cx + 170, cy, '#e25a4457', 1);
   }
-  if (weights[4] > 0.02) {
-    ctx.globalAlpha = weights[4];
-    ctx.strokeStyle = 'rgba(226, 90, 68, 0.54)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    for (let s = 0; s <= 96; s++) {
-      const u = (s / 96) * TAU;
-      const x = g.cx + Math.sin(u) * g.rx;
-      const y = g.cy + Math.sin(u) * Math.cos(u) * g.rx * 0.95;
-      if (s === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+  if ((ws[1] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[1] ?? 0;
+    const [hf, gp, yaw] = [min(w * 0.14, 122), min(h * 0.115, 60), 0.72 + sin(sec * 0.32) * 0.08];
+    const q = [-hf, hf, hf, -hf];
+    for (let idx = 0; idx < 4; idx++) {
+      const y = idx * gp - gp * 1.5;
+      st(idx === 0 ? '#e25a44' : '#8ca9d875', idx === 0 ? 1.5 : 1, () => {
+        for (let c = 0; c < 4; c++) {
+          const [px, py] = iso(g, q[c] ?? 0, q[(c + 3) % 4] ?? 0, y, yaw);
+          ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#16151a73';
+        ctx.fill();
+      });
+      const [lx, ly] = iso(g, hf, -hf, y, yaw);
+      lb(LAYERS[idx] ?? '', lx + 10, ly + 4, '#d7d1c6d1');
     }
-    ctx.stroke();
   }
-  ctx.restore();
+  if ((ws[2] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[2] ?? 0;
+    const [rY, cY, sp] = [cy - sc * 0.22, cy + sc * 0.18, min(w * 0.16, 145)];
+    for (let idx = 0; idx < 3; idx++) {
+      const bx = cx + (idx - 1) * sp;
+      st(idx === 1 ? '#e25a44a6' : '#8ca9d83d', idx === 1 ? 1.5 : 1, () => {
+        ctx.moveTo(cx, rY);
+        ctx.quadraticCurveTo(cx + (bx - cx) * 0.5, cy, bx, cY);
+      });
+    }
+    st('#3f9d6b', 2, () => ctx.arc(cx, cY, 54, -PI * 0.85, PI * 0.55));
+    lb('::index', cx + 42, rY + 4, '#8ca9d8');
+    lb('248 tk', cx + 62, cY + 4, '#e25a44');
+  }
+  if ((ws[3] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[3] ?? 0;
+    const scx = cx - min(w * 0.04, 34);
+    const [wx, wh, rO] = [scx + min(w * 0.17, 154), min(h * 0.28, 156), min(sc * 0.24, 138)];
+    st('#e25a44', 1.8, () => ctx.arc(scx, cy, rO, sec * 0.45, sec * 0.45 + 4.7));
+    st('#8ca9d885', 1.1, () =>
+      ctx.arc(scx, cy, min(sc * 0.15, 88), -sec * 0.65, -sec * 0.65 + 4.7),
+    );
+    seg(wx, cy - wh, wx, cy + wh, '#e25a44', 2.2);
+    lb('$1.00', wx + 10, cy - wh + 14, '#e25a44');
+    lb('PermissionGate', scx - 48, cy - rO - 12, '#8ca9d8');
+  }
+  if ((ws[4] ?? 0) > 0.02) {
+    ctx.globalAlpha = ws[4] ?? 0;
+    const rx = min(w * 0.26, 224);
+    st('#e25a448a', 2.2, () => {
+      for (let s = 0; s <= 96; s++) {
+        const u = (s / 96) * TAU;
+        ctx.lineTo(cx + sin(u) * rx, cy + sin(u) * cos(u) * rx * 0.95);
+      }
+    });
+  }
+  ctx.globalAlpha = 1;
 }
 
 export class SemanticSwarmEngine {
-  private readonly pos = new Float32Array(PARTICLE_COUNT * 2);
-  private readonly vel = new Float32Array(PARTICLE_COUNT * 2);
-  private readonly seeds = new Float32Array(PARTICLE_COUNT * 4);
-  private initialized = false;
-  private ptrX = 0;
-  private ptrY = 0;
-  private ptrActive = false;
-  private ptrPower = 0;
+  private readonly pos = new Float32Array(N * 2);
+  private readonly vel = new Float32Array(N * 2);
+  private readonly seeds = new Float32Array(N * 4);
+  private ready = false;
+  private ptr: [number, number, number, number] = [0, 0, 0, 0];
 
   constructor() {
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
+    for (let i = 0; i < N; i++) {
       const k = i * 4;
-      this.seeds[k] = hashSeed(i, 1);
-      this.seeds[k + 1] = hashSeed(i, 2);
-      this.seeds[k + 2] = hashSeed(i, 3);
-      this.seeds[k + 3] = 1.05 + hashSeed(i, 4) * 1.3;
+      [this.seeds[k], this.seeds[k + 1], this.seeds[k + 2]] = [seed(i, 1), seed(i, 2), seed(i, 3)];
+      this.seeds[k + 3] = 1.05 + seed(i, 4) * 1.3;
     }
   }
 
   public setPointer(x: number, y: number, active: boolean): void {
-    this.ptrX = x;
-    this.ptrY = y;
-    this.ptrActive = active;
+    this.ptr = [x, y, active ? 1 : 0, this.ptr[3]];
   }
 
-  public render(frame: SwarmFrame): void {
-    const { ctx, width, height, progress, chapterIndex, sec, dt, turbulence, staticSnap } = frame;
-    const g = makeGeom(width, height, sec);
-    const t01 = smoothstep(0.16, 0.24, progress);
-    const t12 = smoothstep(0.38, 0.46, progress);
-    const t23 = smoothstep(0.6, 0.68, progress);
-    const t34 = smoothstep(0.8, 0.88, progress);
-    const w: readonly [number, number, number, number, number] = [
-      1 - t01,
-      t01 * (1 - t12),
-      t12 * (1 - t23),
-      t23 * (1 - t34),
-      t34,
-    ];
-
-    ctx.clearRect(0, 0, width, height);
-    const bg = ctx.createRadialGradient(g.cx, g.cy, 12, g.cx, g.cy, Math.max(width, height) * 0.58);
-    bg.addColorStop(0, 'rgba(226, 90, 68, 0.12)');
-    bg.addColorStop(0.45, 'rgba(140, 169, 216, 0.04)');
+  public render(f: SwarmFrame): void {
+    const { ctx, width: w, height: h, progress: p, chapterIndex, sec, dt, turbulence } = f;
+    const [cx, cy] = [w * (w < 760 ? 0.5 : 0.66), h * 0.5];
+    const g: Geom = [cx, cy, w, h, min(w, h), sec];
+    const [a, b] = [step(0.16, 0.24, p), step(0.38, 0.46, p)];
+    const [c, d] = [step(0.6, 0.68, p), step(0.8, 0.88, p)];
+    const ws = [1 - a, a * (1 - b), b * (1 - c), c * (1 - d), d];
+    ctx.clearRect(0, 0, w, h);
+    const bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, max(w, h) * 0.58);
+    bg.addColorStop(0, '#e25a441f');
+    bg.addColorStop(0.45, '#8ca9d80a');
     bg.addColorStop(1, '#050507');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, width, height);
-    drawBackdrops(ctx, w, g);
-
-    this.ptrPower +=
-      ((this.ptrActive && !staticSnap ? 1 : 0) - this.ptrPower) * (1 - Math.exp(-dt * 8));
-    const damp = Math.exp(-dt * 6.4);
+    ctx.fillRect(0, 0, w, h);
+    drawBackdrops(ctx, ws, g);
+    this.ptr[3] += ((f.staticSnap ? 0 : this.ptr[2]) - this.ptr[3]) * (1 - exp(-dt * 8));
+    const damp = exp(-dt * 6.4);
     ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
-
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const k = i * 4;
+    for (let i = 0; i < N; i++) {
       const j = i * 2;
-      const a0 = this.seeds[k] ?? 0;
-      const a1 = this.seeds[k + 1] ?? 0;
-      const a2 = this.seeds[k + 2] ?? 0;
-      let tx = 0;
-      let ty = 0;
-      let tone = 0;
+      let [tx, ty, tone] = [0, 0, 0];
       for (let ch = 0; ch < 5; ch++) {
-        const cw = w[ch] ?? 0;
+        const cw = ws[ch] ?? 0;
         if (cw <= 0.005) continue;
-        const [fx, fy, ft] = targetFor(ch, i, a0, a1, a2, g);
+        const [fx, fy, ft] = targetFor(ch, i, this.seeds, g);
         tx += fx * cw;
         ty += fy * cw;
         if (ch === chapterIndex || cw > 0.5) tone = ft;
       }
-      if (!this.initialized || staticSnap) {
-        this.pos[j] = tx;
-        this.pos[j + 1] = ty;
-        this.vel[j] = 0;
-        this.vel[j + 1] = 0;
+      if (!this.ready || f.staticSnap) {
+        [this.pos[j], this.pos[j + 1], this.vel[j], this.vel[j + 1]] = [tx, ty, 0, 0];
       } else {
-        const px = this.pos[j] ?? tx;
-        const py = this.pos[j + 1] ?? ty;
-        const nx = (px - g.cx) * 0.0085;
-        const ny = (py - g.cy) * 0.0085;
-        const c2 = 1.3 * Math.cos(2.6 * (nx + ny) - 1.1 * sec);
-        const dPsiDx = 1.7 * Math.cos(1.7 * nx + 0.8 * sec) * Math.cos(1.5 * ny - 0.6 * sec) + c2;
-        const dPsiDy = -1.5 * Math.sin(1.7 * nx + 0.8 * sec) * Math.sin(1.5 * ny - 0.6 * sec) + c2;
-        let vx = (this.vel[j] ?? 0) + ((tx - px) * 18 + dPsiDy * turbulence * 190) * dt;
-        let vy = (this.vel[j + 1] ?? 0) + ((ty - py) * 18 - dPsiDx * turbulence * 190) * dt;
-        if (this.ptrPower > 0.01) {
-          const dx = px - this.ptrX;
-          const dy = py - this.ptrY;
+        const [px, py] = [this.pos[j] ?? tx, this.pos[j + 1] ?? ty];
+        const [nx, ny] = [(px - cx) * 0.0085, (py - cy) * 0.0085];
+        const c2 = 1.3 * cos(2.6 * (nx + ny) - 1.1 * sec);
+        const cxv = -1.5 * sin(1.7 * nx + 0.8 * sec) * sin(1.5 * ny - 0.6 * sec) + c2;
+        const cyv = -(1.7 * cos(1.7 * nx + 0.8 * sec) * cos(1.5 * ny - 0.6 * sec) + c2);
+        let vx = (this.vel[j] ?? 0) + ((tx - px) * 18 + cxv * turbulence * 190) * dt;
+        let vy = (this.vel[j + 1] ?? 0) + ((ty - py) * 18 + cyv * turbulence * 190) * dt;
+        if (this.ptr[3] > 0.01) {
+          const [dx, dy] = [px - this.ptr[0], py - this.ptr[1]];
           const dSq = dx * dx + dy * dy;
           if (dSq > 1 && dSq < 17424) {
-            const dist = Math.sqrt(dSq);
-            const push = (1 - dist / 132) ** 2 * 1450 * this.ptrPower * dt;
+            const dist = sqrt(dSq);
+            const push = (1 - dist / 132) ** 2 * 1450 * this.ptr[3] * dt;
             vx += (dx / dist) * push;
             vy += (dy / dist) * push;
           }
         }
-        vx *= damp;
-        vy *= damp;
-        this.vel[j] = vx;
-        this.vel[j + 1] = vy;
-        this.pos[j] = px + vx * dt;
-        this.pos[j + 1] = py + vy * dt;
+        [vx, vy] = [vx * damp, vy * damp];
+        [this.vel[j], this.vel[j + 1]] = [vx, vy];
+        [this.pos[j], this.pos[j + 1]] = [px + vx * dt, py + vy * dt];
       }
-      const dx = this.pos[j] ?? tx;
-      const dy = this.pos[j + 1] ?? ty;
-      ctx.fillStyle = TONE_CSS[tone] ?? TONE_CSS[0] ?? 'rgba(215, 209, 198, 0.56)';
-      if (i % 20 === 0) {
-        ctx.fillText(GLYPHS[Math.floor(i / 20) % GLYPHS.length] ?? '::', dx - 4, dy + 3);
-      } else {
-        const r = this.seeds[k + 3] ?? 1.4;
-        ctx.fillRect(dx - r * 0.5, dy - r * 0.5, r, r);
-      }
+      const [dx, dy, r] = [this.pos[j] ?? tx, this.pos[j + 1] ?? ty, this.seeds[i * 4 + 3] ?? 1.4];
+      ctx.fillStyle = TONES[tone] ?? '#d7d1c694';
+      if (i % 20 === 0) ctx.fillText(GLYPHS[floor(i / 20) % GLYPHS.length] ?? '::', dx - 4, dy + 3);
+      else ctx.fillRect(dx - r * 0.5, dy - r * 0.5, r, r);
     }
-    this.initialized = true;
+    this.ready = true;
   }
 }
