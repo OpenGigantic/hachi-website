@@ -31,15 +31,27 @@ function compileShader(
   return shader;
 }
 
+function acquireContext(canvas: HTMLCanvasElement): WebGLRenderingContext | null {
+  const attrs: WebGLContextAttributes = {
+    antialias: false,
+    alpha: false,
+  };
+  const primary = canvas.getContext('webgl', attrs);
+  if (primary && !primary.isContextLost()) {
+    return primary;
+  }
+  const fallback = canvas.getContext('webgl');
+  if (fallback && !fallback.isContextLost()) {
+    return fallback;
+  }
+  return null;
+}
+
 export function createQuadProgram(
   canvas: HTMLCanvasElement,
   fragmentSource: string,
 ): QuadProgram | null {
-  const gl = canvas.getContext('webgl', {
-    antialias: false,
-    alpha: false,
-    powerPreference: 'high-performance',
-  });
+  const gl = acquireContext(canvas);
   if (!gl) {
     return null;
   }
@@ -106,17 +118,19 @@ export function createQuadProgram(
       return { width, height };
     },
     draw() {
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
     dispose() {
+      // Delete GPU objects without calling WEBGL_lose_context.loseContext(),
+      // which would poison the canvas across React StrictMode remounts.
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
       gl.deleteShader(vertexShader);
       gl.deleteShader(fragmentShader);
-      const ext = gl.getExtension('WEBGL_lose_context');
-      if (ext) {
-        ext.loseContext();
-      }
     },
   };
 }

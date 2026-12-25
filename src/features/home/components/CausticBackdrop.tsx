@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInViewport } from '../../../lib/hooks/useInViewport';
 import { useReducedMotion } from '../../../lib/hooks/useReducedMotion';
 import { CAUSTIC_FRAGMENT_SHADER } from '../../../lib/webgl/causticShader';
-import { createQuadProgram } from '../../../lib/webgl/createQuadProgram';
+import { type QuadProgram, createQuadProgram } from '../../../lib/webgl/createQuadProgram';
 import styles from './CausticBackdrop.module.css';
 
 export type CausticPreset = 'flow' | 'alert' | 'sandbox';
@@ -12,6 +12,17 @@ export interface CausticBackdropProps {
   pointerY: number;
   preset?: CausticPreset;
   warp?: number;
+}
+
+interface CausticGpu {
+  readonly quad: QuadProgram;
+  readonly uRes: WebGLUniformLocation | null;
+  readonly uTime: WebGLUniformLocation | null;
+  readonly uMouse: WebGLUniformLocation | null;
+  readonly uPreset: WebGLUniformLocation | null;
+  readonly uWarp: WebGLUniformLocation | null;
+  width: number;
+  height: number;
 }
 
 const PRESET_INDEX: Record<CausticPreset, number> = {
@@ -28,6 +39,7 @@ export function CausticBackdrop({
 }: CausticBackdropProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gpuRef = useRef<CausticGpu | null>(null);
   const [hasWebGL, setHasWebGL] = useState<boolean>(true);
   const isInView = useInViewport(wrapRef);
   const isReduced = useReducedMotion();
@@ -43,6 +55,19 @@ export function CausticBackdrop({
   uniformsRef.current.preset = PRESET_INDEX[preset];
   uniformsRef.current.warp = warp;
 
+  const renderFrame = useCallback((sec: number): void => {
+    const gpu = gpuRef.current;
+    if (!gpu) return;
+    const u = uniformsRef.current;
+    gpu.quad.gl.useProgram(gpu.quad.program);
+    gpu.quad.gl.uniform2f(gpu.uRes, gpu.width, gpu.height);
+    gpu.quad.gl.uniform1f(gpu.uTime, sec);
+    gpu.quad.gl.uniform2f(gpu.uMouse, u.x, u.y);
+    gpu.quad.gl.uniform1f(gpu.uPreset, u.preset);
+    gpu.quad.gl.uniform1f(gpu.uWarp, u.warp);
+    gpu.quad.draw();
+  }, []);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
@@ -55,44 +80,51 @@ export function CausticBackdrop({
       setHasWebGL(false);
       return;
     }
+    setHasWebGL(true);
 
-    let dims = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
+    const dims = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
+    const gpu: CausticGpu = {
+      quad,
+      uRes: quad.gl.getUniformLocation(quad.program, 'uRes'),
+      uTime: quad.gl.getUniformLocation(quad.program, 'uTime'),
+      uMouse: quad.gl.getUniformLocation(quad.program, 'uMouse'),
+      uPreset: quad.gl.getUniformLocation(quad.program, 'uPreset'),
+      uWarp: quad.gl.getUniformLocation(quad.program, 'uWarp'),
+      width: dims.width,
+      height: dims.height,
+    };
+    gpuRef.current = gpu;
+
     const resizeObserver = new ResizeObserver(() => {
-      dims = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
+      const next = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
+      gpu.width = next.width;
+      gpu.height = next.height;
+      renderFrame(performance.now() * 0.001);
     });
     resizeObserver.observe(wrap);
-
-    const uRes = quad.gl.getUniformLocation(quad.program, 'uRes');
-    const uTime = quad.gl.getUniformLocation(quad.program, 'uTime');
-    const uMouse = quad.gl.getUniformLocation(quad.program, 'uMouse');
-    const uPreset = quad.gl.getUniformLocation(quad.program, 'uPreset');
-    const uWarp = quad.gl.getUniformLocation(quad.program, 'uWarp');
-
-    let rafId = 0;
-    const render = (now: number): void => {
-      const u = uniformsRef.current;
-      quad.gl.useProgram(quad.program);
-      quad.gl.uniform2f(uRes, dims.width, dims.height);
-      quad.gl.uniform1f(uTime, now * 0.001);
-      quad.gl.uniform2f(uMouse, u.x, u.y);
-      quad.gl.uniform1f(uPreset, u.preset);
-      quad.gl.uniform1f(uWarp, u.warp);
-      quad.draw();
-      if (isInView) {
-        rafId = window.requestAnimationFrame(render);
-      }
-    };
-
-    if (isInView) {
-      rafId = window.requestAnimationFrame(render);
-    }
+    renderFrame(performance.now() * 0.001);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
+      gpuRef.current = null;
       quad.dispose();
     };
-  }, [isInView, isReduced]);
+  }, [isReduced, renderFrame]);
+
+  useEffect(() => {
+    if (!isInView || isReduced) {
+      return;
+    }
+    let rafId = 0;
+    const tick = (now: number): void => {
+      renderFrame(now * 0.001);
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [isInView, isReduced, renderFrame]);
 
   return (
     <div ref={wrapRef} className={styles.backdrop} aria-hidden="true">

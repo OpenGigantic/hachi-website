@@ -93,6 +93,7 @@ export function SdfCoreCanvas({ initialMode = 0 }: SdfCoreCanvasProps) {
       setHasWebGL(false);
       return;
     }
+    setHasWebGL(true);
 
     const dims = quad.resize(wrap.clientWidth, wrap.clientHeight, 1.5);
     const handle: GpuHandle = {
